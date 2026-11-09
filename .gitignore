@@ -10,3 +10,10 @@ __pycache__/
 !.env.example
 .deepeval/
 *.log
+
+# Machine-specific notes and editor settings
+local/
+*.local.md
+.vscode/settings.json
+.vscode/launch.json
+*.code-workspace

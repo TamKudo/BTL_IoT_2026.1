@@ -98,14 +98,11 @@ Bước tiếp theo: xác nhận board và wiring, build firmware, chạy thu th
 rồi hoàn thiện Telegram, trích đặc trưng và huấn luyện trên nhãn sự kiện thực.
 Chia tập theo toàn sự kiện và theo nhà để tránh rò rỉ giữa train/test.
 
-## Extension đã kiểm tra ngày 09/11/2026
+## Môi trường phát triển
 
-VS Code trên máy có ms-vscode.cpptools, cpptools-extension-pack, cmake-tools,
-ms-python.python và Pylance. Không thấy platformio.platformio-ide,
-espressif.esp-idf-extension hoặc Wokwi trong danh sách cài đặt đã kiểm tra.
-Không tìm thấy lệnh pio hoặc arduino-cli trên PATH. Chưa cài thêm extension.
-
-Lựa chọn phù hợp: PlatformIO cho bản Arduino C++ này; ESP-IDF extension nếu chuyển
-sang framework native Espressif. C/C++ chỉ hỗ trợ biên tập/debug, không thay toolchain.
-
-Cập nhật: đã cài PlatformIO IDE 3.3.4 vào VS Code ngày 09/11/2026. Thư mục dự án: C:\2026.1\BTL_IoT. Mở thư mục firmware trong VS Code để PlatformIO khởi tạo Core/toolchain khi cần.
+- Python 3.11 cho backend và kiểm thử.
+- Visual Studio Code với extension PlatformIO IDE cho firmware Arduino C++.
+- PlatformIO tự quản lý toolchain ESP32 và thư viện theo firmware/platformio.ini.
+- Mở thư mục gốc để làm việc với toàn dự án; mở thư mục firmware để build/nạp bằng PlatformIO.
+- Cấu hình Wi-Fi và broker trong firmware/src/config.h, tạo từ config.example.h. Tệp cấu hình thật không được commit.
+- Ghi chú riêng của từng máy đặt trong local/ hoặc tệp có đuôi .local.md; các mục này được Git bỏ qua.

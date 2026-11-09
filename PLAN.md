@@ -16,7 +16,7 @@ Mốc bắt buộc là thu dữ liệu đáng tin cậy, gán nhãn, baseline, R
 
 Đã có prototype: firmware Arduino C++ trong PlatformIO; parser PMS5003, giao tiếp I²C SGP41/SCD40, JSON, NTP, MQTT QoS 1, LWT; backend SQLite/API, worker MQTT, lưu nhãn khoảng thời gian, detector PM2.5 và dữ liệu mô phỏng. Ba kiểm thử backend đã đạt.
 
-Firmware chưa được biên dịch và kiểm tra trên phần cứng. Extension PlatformIO IDE 3.3.4 đã cài; Core/toolchain chưa được xác nhận. Backend chưa có phân loại 7 lớp, Telegram, dashboard, báo cáo tuần hoặc LLM. Detector hiện chỉ là prototype và trả unknown. Kiểm thử HTTP trước đây bị môi trường chặn socket; chưa có xác nhận MQTT end-to-end trên mạch.
+Firmware chưa được biên dịch và kiểm tra trên phần cứng. Cần chuẩn bị PlatformIO Core/toolchain trước khi build firmware. Backend chưa có phân loại 7 lớp, Telegram, dashboard, báo cáo tuần hoặc LLM. Detector hiện chỉ là prototype và trả unknown. Cần kiểm thử HTTP và MQTT end-to-end trên môi trường triển khai và mạch thật.
 
 ## 3. Hardware cần chuẩn bị
 
