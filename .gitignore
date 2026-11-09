@@ -1,0 +1,12 @@
+firmware/src/config.h
+firmware/.pio/
+*.db
+*.db-*
+__pycache__/
+.venv/
+
+.env
+.env.*
+!.env.example
+.deepeval/
+*.log
