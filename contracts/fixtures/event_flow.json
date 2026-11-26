@@ -1,0 +1,280 @@
+{
+  "event_create_request": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "node_id": "N01",
+    "start_at": "2026-11-26T01:00:00Z",
+    "detected_at": "2026-11-26T01:00:03Z",
+    "feature_version": "features_v1"
+  },
+  "event_create_response": {"event_id":"E001"},
+  "prediction_create_request": {
+    "window_s": 60,
+    "as_of": "2026-11-26T01:01:03Z",
+    "feature_version": "features_v1",
+    "features": {
+      "as_of": "2026-11-26T01:01:03Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 63,
+        "valid_sample_ratio": 0.97
+      }
+    },
+    "source_label": "occupied_room",
+    "confidence": 0.72,
+    "model_version": "rf-v1",
+    "method": "rf",
+    "decision_status": "uncertain",
+    "review_of_prediction_id": null
+  },
+  "prediction_create_response": {"prediction_id":"P001"},
+  "llm_review_request": {
+    "event_id": "E001",
+    "review_of_prediction_id": "P001",
+    "as_of": "2026-11-26T01:01:03Z",
+    "window_s": 60,
+    "feature_version": "features_v1",
+    "features": {
+      "as_of": "2026-11-26T01:01:03Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 63,
+        "valid_sample_ratio": 0.97
+      }
+    },
+    "top_candidates": [
+      {"source_label":"occupied_room","confidence":0.72},
+      {"source_label":"boiling","confidence":0.16}
+    ]
+  },
+  "llm_review_response": {
+    "source_label": "unknown",
+    "decision_status": "uncertain",
+    "explanation": "Chưa đủ thông tin để xác nhận nguồn.",
+    "follow_up_question": "Lúc đó có bao nhiêu người trong phòng?",
+    "model_version": "review-v1"
+  },
+  "llm_prediction_request": {
+    "window_s": 60,
+    "as_of": "2026-11-26T01:01:03Z",
+    "feature_version": "features_v1",
+    "features": {
+      "as_of": "2026-11-26T01:01:03Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 63,
+        "valid_sample_ratio": 0.97
+      }
+    },
+    "source_label": "unknown",
+    "confidence": null,
+    "model_version": "review-v1",
+    "method": "llm",
+    "decision_status": "uncertain",
+    "review_of_prediction_id": "P001",
+    "explanation": "Chưa đủ thông tin để xác nhận nguồn.",
+    "follow_up_question": "Lúc đó có bao nhiêu người trong phòng?"
+  },
+  "llm_prediction_response": {"prediction_id":"P002"},
+  "event_patch_request": {
+    "status": "closed",
+    "end_at": "2026-11-26T01:02:00Z",
+    "features": {
+      "as_of": "2026-11-26T01:02:00Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 120,
+        "valid_sample_ratio": 0.97
+      }
+    }
+  },
+  "event_patch_response": {"event_id":"E001","status":"closed"},
+  "final_prediction_request": {
+    "window_s": null,
+    "as_of": "2026-11-26T01:02:00Z",
+    "feature_version": "features_v1",
+    "features": {
+      "as_of": "2026-11-26T01:02:00Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 120,
+        "valid_sample_ratio": 0.97
+      }
+    },
+    "source_label": "unknown",
+    "confidence": null,
+    "model_version": "rf-v1",
+    "method": "rf",
+    "decision_status": "uncertain",
+    "review_of_prediction_id": null
+  },
+  "final_prediction_response": {"prediction_id":"P003"},
+  "event_detail_response": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "node_id": "N01",
+    "start_at": "2026-11-26T01:00:00Z",
+    "detected_at": "2026-11-26T01:00:03Z",
+    "feature_version": "features_v1",
+    "event_id": "E001",
+    "status": "closed",
+    "end_at": "2026-11-26T01:02:00Z",
+    "features": {
+      "as_of": "2026-11-26T01:02:00Z",
+      "values": {
+        "pm25_peak": 39,
+        "pm25_delta": 27,
+        "pm25_slope": 0.42,
+        "pm10_peak": 46,
+        "pm25_pm10_ratio": 0.85,
+        "voc_raw_delta": 230,
+        "nox_raw_delta": null,
+        "co2_delta": 180,
+        "temperature_delta": 0.5,
+        "humidity_delta": 0.9,
+        "duration_s": 120,
+        "valid_sample_ratio": 0.97
+      }
+    },
+    "label_ids": ["L001"],
+    "predictions": [
+      {
+        "window_s": 60,
+        "as_of": "2026-11-26T01:01:03Z",
+        "feature_version": "features_v1",
+        "features": {
+          "as_of": "2026-11-26T01:01:03Z",
+          "values": {
+            "pm25_peak": 39,
+            "pm25_delta": 27,
+            "pm25_slope": 0.42,
+            "pm10_peak": 46,
+            "pm25_pm10_ratio": 0.85,
+            "voc_raw_delta": 230,
+            "nox_raw_delta": null,
+            "co2_delta": 180,
+            "temperature_delta": 0.5,
+            "humidity_delta": 0.9,
+            "duration_s": 63,
+            "valid_sample_ratio": 0.97
+          }
+        },
+        "source_label": "occupied_room",
+        "confidence": 0.72,
+        "model_version": "rf-v1",
+        "method": "rf",
+        "decision_status": "uncertain",
+        "review_of_prediction_id": null,
+        "prediction_id": "P001",
+        "event_id": "E001"
+      },
+      {
+        "window_s": 60,
+        "as_of": "2026-11-26T01:01:03Z",
+        "feature_version": "features_v1",
+        "features": {
+          "as_of": "2026-11-26T01:01:03Z",
+          "values": {
+            "pm25_peak": 39,
+            "pm25_delta": 27,
+            "pm25_slope": 0.42,
+            "pm10_peak": 46,
+            "pm25_pm10_ratio": 0.85,
+            "voc_raw_delta": 230,
+            "nox_raw_delta": null,
+            "co2_delta": 180,
+            "temperature_delta": 0.5,
+            "humidity_delta": 0.9,
+            "duration_s": 63,
+            "valid_sample_ratio": 0.97
+          }
+        },
+        "source_label": "unknown",
+        "confidence": null,
+        "model_version": "review-v1",
+        "method": "llm",
+        "decision_status": "uncertain",
+        "review_of_prediction_id": "P001",
+        "explanation": "Chưa đủ thông tin để xác nhận nguồn.",
+        "follow_up_question": "Lúc đó có bao nhiêu người trong phòng?",
+        "prediction_id": "P002",
+        "event_id": "E001"
+      },
+      {
+        "window_s": null,
+        "as_of": "2026-11-26T01:02:00Z",
+        "feature_version": "features_v1",
+        "features": {
+          "as_of": "2026-11-26T01:02:00Z",
+          "values": {
+            "pm25_peak": 39,
+            "pm25_delta": 27,
+            "pm25_slope": 0.42,
+            "pm10_peak": 46,
+            "pm25_pm10_ratio": 0.85,
+            "voc_raw_delta": 230,
+            "nox_raw_delta": null,
+            "co2_delta": 180,
+            "temperature_delta": 0.5,
+            "humidity_delta": 0.9,
+            "duration_s": 120,
+            "valid_sample_ratio": 0.97
+          }
+        },
+        "source_label": "unknown",
+        "confidence": null,
+        "model_version": "rf-v1",
+        "method": "rf",
+        "decision_status": "uncertain",
+        "review_of_prediction_id": null,
+        "prediction_id": "P003",
+        "event_id": "E001"
+      }
+    ]
+  }
+}

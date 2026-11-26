@@ -3,6 +3,14 @@
 Bản khởi đầu theo đề cương Nhóm 10, dùng ESP32 DevKit + PMS5003 + SGP41 + SCD40.
 Chưa phải hệ thống hoàn chỉnh F1–F8. Không dùng kết quả prototype làm cảnh báo sức khỏe.
 
+## Tài liệu dự án
+
+- [Mục lục docs](docs/README.md): các tài liệu chung và trạng thái contract.
+- [Project context](docs/PROJECT_CONTEXT.md): đề cương, phân công đề xuất và hiện trạng đã đối chiếu code.
+- [Contract v1](docs/Data_API_Contract.md), [phân công thư mục](docs/TEAM_WORKFLOW.md) và [fixture](contracts/README.md) để bắt đầu phát triển song song.
+- [Hướng dẫn phát triển](docs/DEVELOPMENT.md): chạy prototype, API/MQTT hiện có và giới hạn dữ liệu/detector.
+- [Kế hoạch triển khai](PLAN.md): phần cứng, kế hoạch 12 tuần và tiêu chí nghiệm thu đề xuất.
+
 ## Chạy thử ngay trên Windows
 
 Mở terminal tại thư mục dự án:
@@ -19,7 +27,8 @@ python backend/simulate.py
 
 Xem http://127.0.0.1:8000/samples và http://127.0.0.1:8000/events.
 Đây là JSON API, chưa có dashboard đồ họa. Dữ liệu demo có home_id=demo,
-không được đưa vào tập dữ liệu thực. Backend dùng thư viện chuẩn Python 3.11.
+không được đưa vào tập dữ liệu thực. Backend HTTP dùng thư viện chuẩn Python 3.11 trở lên;
+kiểm thử trong đợt rà soát 26/11/2026 chạy bằng Python 3.12.10.
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -34,6 +43,8 @@ POST /labels nhận JSON ví dụ:
 ```
 
 Nhãn nguồn: incense, frying, boiling, mosquito_coil, cleaning, crowded, outdoor, unknown.
+Timestamp phải là số Unix giây dương; nhãn cần end > start và details là object nếu có.
+Danh sách trên áp dụng cho API prototype. Mã nhãn v1 và cách chuyển đổi nằm trong contract.
 API hiện chỉ lắng nghe localhost; chưa có xác thực cho triển khai mạng.
 
 ## Firmware
@@ -76,7 +87,9 @@ python backend/mqtt_ingest.py
 ```
 
 Chạy MQTT worker và HTTP server từ cùng thư mục để dùng chung `indoor.db`.
-Chỉ chạy một worker phát hiện sự kiện. Worker MQTT nhận telemetry; trạng thái LWT
+Mỗi node chỉ có một tiến trình nhận telemetry và phát hiện sự kiện; HTTP server cũng
+có detector riêng, nên tránh gửi mẫu cùng node vào cả HTTP và MQTT worker.
+Worker MQTT nhận telemetry; trạng thái LWT
 chưa được lưu/hiển thị. Ngắt tiến trình sẽ mất trạng thái nền và sự kiện đang theo dõi;
 bản này chưa phục hồi detector từ DB.
 
@@ -91,7 +104,7 @@ bản này chưa phục hồi detector từ DB.
   Bắt đầu sự kiện được ghi tại lúc đủ 3 mẫu vượt ngưỡng, kết thúc sau 10 mẫu thấp.
 - F5: luôn unknown/confidence=0 để tránh khẳng định nguồn khi chưa có cơ sở.
   Chưa có classifier rule-based đủ bảy lớp, RF/XGBoost hoặc inference ESP32.
-- F6/F7/F8: chưa có LLM, báo cáo phơi nhiễm tuần hay dashboard/giám sát cảm biến.
+- F6/F7/F8: chưa có LLM, báo cáo thống kê môi trường tuần hay dashboard/giám sát cảm biến.
 - Chưa có đánh giá 30/60/120 giây, macro-F1, leave-one-home-out hoặc ablation.
 
 Bước tiếp theo: xác nhận board và wiring, build firmware, chạy thu thử liên tục,
@@ -100,7 +113,7 @@ Chia tập theo toàn sự kiện và theo nhà để tránh rò rỉ giữa tra
 
 ## Môi trường phát triển
 
-- Python 3.11 cho backend và kiểm thử.
+- Python 3.11 trở lên cho backend và kiểm thử; đã kiểm thử với Python 3.12.10.
 - Visual Studio Code với extension PlatformIO IDE cho firmware Arduino C++.
 - PlatformIO tự quản lý toolchain ESP32 và thư viện theo firmware/platformio.ini.
 - Mở thư mục gốc để làm việc với toàn dự án; mở thư mục firmware để build/nạp bằng PlatformIO.

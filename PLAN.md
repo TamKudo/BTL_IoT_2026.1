@@ -2,21 +2,30 @@
 
 Ngày lập: 09/11/2026. Thời lượng dự kiến: 12 tuần tính từ khi nhóm bắt đầu.
 
+Đối chiếu context và repository: 26/11/2026. Xem [context cập nhật](docs/PROJECT_CONTEXT.md)
+và [hướng dẫn phát triển](docs/DEVELOPMENT.md); thời gian 12 tuần là kế hoạch tương đối,
+chưa xác nhận ngày khởi đầu/kết thúc thực tế của nhóm.
+
 Đề tài: Hệ thống IoT nhận diện sớm nguồn phát thải trong nhà ở hộ gia đình Việt Nam bằng mạng cảm biến đa phương thức.
 
 ## 1. Mục tiêu và phạm vi
 
 Xây dựng 3 nút ESP32 thu PM, số đếm hạt, VOC/NOx raw, CO₂, nhiệt độ và độ ẩm; truyền về backend để gán nhãn, phát hiện sự kiện, phân loại nguồn và hiển thị kết quả. Làm ổn định một nút trước khi nhân thành 3 nút. Có thể bắt đầu với 2 nút theo đề cương, nhưng cần lên lịch luân chuyển nếu thu ở ít nhất 3 nhà.
 
-Các lớp nguồn: hương, chiên xào, nấu canh/luộc, hương muỗi, hóa chất tẩy rửa, đông người/bí phòng, ô nhiễm ngoài trời tràn vào. Thêm unknown để từ chối kết luận khi thiếu bằng chứng; nhãn nhiều nguồn được lưu riêng để không ép thành một nguồn sai.
+Các lớp nguồn: hương, chiên xào, nấu canh/luộc, hương muỗi, hóa chất tẩy rửa, đông người/bí phòng, ô nhiễm ngoài trời tràn vào. Thêm unknown để từ chối kết luận khi thiếu bằng chứng. Cần chốt cách lưu nền và nhiều nguồn theo contract; API nhãn hiện chỉ hỗ trợ một nguồn và trường details, chưa có biểu diễn đa nguồn chuẩn hóa.
 
-Mốc bắt buộc là thu dữ liệu đáng tin cậy, gán nhãn, baseline, RF hoặc XGBoost, đánh giá và demo. Tích hợp LLM thực hiện sau khi pipeline này ổn định. Suy luận mô hình trên ESP32 là mục tiêu mở rộng; phân loại chính chạy ở backend.
+Mốc tích hợp đầu tiên là thu dữ liệu đáng tin cậy, gán nhãn, detection, baseline và RF hoặc XGBoost. F6/F7/F8 (LLM, báo cáo tuần, dashboard) vẫn thuộc phạm vi đề tài, được hoàn thiện sau khi pipeline dữ liệu/baseline ổn định để bàn giao và demo F1–F8. Suy luận mô hình trên ESP32 là mục tiêu mở rộng; phân loại chính chạy ở backend.
 
 ## 2. Hiện trạng code
 
-Đã có prototype: firmware Arduino C++ trong PlatformIO; parser PMS5003, giao tiếp I²C SGP41/SCD40, JSON, NTP, MQTT QoS 1, LWT; backend SQLite/API, worker MQTT, lưu nhãn khoảng thời gian, detector PM2.5 và dữ liệu mô phỏng. Ba kiểm thử backend đã đạt.
+Đã có prototype: firmware Arduino C++ trong PlatformIO; parser PMS5003, giao tiếp I²C SGP41/SCD40, JSON, NTP, MQTT QoS 1, LWT; backend SQLite/API, worker MQTT, lưu nhãn khoảng thời gian, detector PM2.5 và dữ liệu mô phỏng. Kiểm thử backend bao phủ luồng detector/chống trùng/nhãn và từ chối timestamp, sequence, số đo hoặc nhãn sai kiểu/phạm vi lưu trữ. Xem lệnh chạy trong [hướng dẫn phát triển](docs/DEVELOPMENT.md).
 
 Firmware chưa được biên dịch và kiểm tra trên phần cứng. Cần chuẩn bị PlatformIO Core/toolchain trước khi build firmware. Backend chưa có phân loại 7 lớp, Telegram, dashboard, báo cáo tuần hoặc LLM. Detector hiện chỉ là prototype và trả unknown. Cần kiểm thử HTTP và MQTT end-to-end trên môi trường triển khai và mạch thật.
+
+[Contract v1](docs/Data_API_Contract.md) và [fixture chung](contracts/README.md) đã có trong repo.
+Schema, topic và mã nhãn prototype cần chuyển đổi theo contract. Xem [phân công thư mục](docs/TEAM_WORKFLOW.md).
+HTTP server và MQTT worker giữ state detector riêng; trước mắt mỗi node chỉ đi qua một
+tiến trình ingest. State chưa phục hồi sau restart; chưa có quarantine hoặc lưu LWT.
 
 ## 3. Hardware cần chuẩn bị
 
@@ -126,14 +135,17 @@ Nếu linh kiện về muộn, tiếp tục schema, ingest, bot và replay bằn
 
 ## 7. Phân công gợi ý cho nhóm 4 người
 
-| Vai trò | Trách nhiệm chính | Bàn giao |
+| Thành viên / module | Trách nhiệm chính | Bàn giao |
 |---|---|---|
-| Thành viên A | Hardware, driver cảm biến, nguồn/vỏ, kiểm thử liên tục | Nút ổn định, sơ đồ và biên bản QA |
-| Thành viên B | Firmware mạng, protocol, offline queue; phối hợp broker/ingest | Giao thức và kiểm thử mất mạng/phục hồi |
-| Thành viên C | Telegram, quy trình thu, dữ liệu/nhãn, dashboard | Dataset sạch và giao diện demo |
-| Thành viên D | Detector, features, ML, đánh giá, LLM/báo cáo | Baseline, model, metrics và phân tích lỗi |
+| Tâm — IoT & Embedded | F1 và phía thiết bị của F2: hardware, sensor, firmware, NTP, MQTT, queue và health | Nút ổn định, sơ đồ, giao thức và biên bản QA/mất mạng |
+| Thuỷ — Backend & Data Engineering | F2/F3: broker, ingest, DB, API, Telegram gán nhãn, chất lượng dữ liệu | Hạ tầng/API chung, nhãn và pipeline dữ liệu tái chạy được |
+| Thành — Machine Learning | F4/F5: detector, features, baseline, RF/XGBoost và đánh giá | Baseline/model, split, metrics và phân tích lỗi |
+| Phúc — LLM & Frontend | F6/F7/F8: LLM ca khó, báo cáo tuần, dashboard và giao diện xác nhận qua Bot | Giao diện demo, báo cáo và so sánh có/không LLM |
 
-Đây là phân vai đề xuất, chưa gán tên cụ thể. Cả nhóm cùng thu dữ liệu và rà soát nhãn; A/B cùng sở hữu giao diện firmware–backend để tránh tách rời.
+Đây là phương án đề xuất từ context nhóm, chưa phải xác nhận phân công cuối cùng.
+Cả nhóm cùng thu dữ liệu, rà soát nhãn, tích hợp, viết báo cáo và chuẩn bị demo.
+Tâm/Thuỷ phối hợp giao diện firmware–backend; Thuỷ/Thành phối hợp dữ liệu/nhãn và
+Backend–ML; Thuỷ/Phúc phối hợp API/dashboard và Telegram xác nhận dự đoán.
 
 ## 8. Thu dữ liệu và đánh giá
 

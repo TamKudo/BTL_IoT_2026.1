@@ -11,6 +11,20 @@ from urllib.parse import urlparse, parse_qs
 SOURCES = ['incense', 'frying', 'boiling', 'mosquito_coil', 'cleaning', 'crowded', 'outdoor', 'unknown']
 
 
+def finite_number(value):
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def valid_timestamp(value):
+    # Keep integer timestamps within SQLite's supported integer range.
+    return finite_number(value) and 0 < value < 2**63
+
+
 class Store:
     def __init__(self, path):
         self.lock = threading.RLock()
@@ -33,12 +47,12 @@ class Store:
         for k in ('home_id', 'node_id', 'room_id', 'boot_id'):
             if not isinstance(p.get(k), str) or not 1 <= len(p[k]) <= 64:
                 raise ValueError('invalid ' + k)
-        if type(p.get('seq')) is not int or p['seq'] < 0:
+        if type(p.get('seq')) is not int or not 0 <= p['seq'] < 2**63:
             raise ValueError('invalid seq')
-        if not isinstance(p.get('ts'), (int, float)) or not math.isfinite(p['ts']) or p['ts'] <= 0:
+        if not valid_timestamp(p.get('ts')):
             raise ValueError('NTP timestamp required; unsynced packets must be quarantined')
         for k in ('pm1', 'pm25', 'pm10', 'co2', 'voc_raw', 'nox_raw', 'humidity', 'temperature'):
-            if k in p and (type(p[k]) not in (int, float) or not math.isfinite(p[k])):
+            if k in p and not finite_number(p[k]):
                 raise ValueError('invalid ' + k)
         with self.lock, self.db:
             cur = self.db.execute('INSERT OR IGNORE INTO samples VALUES(?,?,?,?,?,?,?,?)',
@@ -94,14 +108,18 @@ class Store:
             return [dict(zip([d[0] for d in cur.description], row)) for row in cur.fetchall()]
 
     def label(self, p):
-        if p.get('source') not in SOURCES or not isinstance(p.get('home_id'), str):
+        if (p.get('source') not in SOURCES or not isinstance(p.get('home_id'), str)
+                or not 1 <= len(p['home_id']) <= 64):
             raise ValueError('invalid label')
-        start, end = float(p['start']), float(p['end'])
-        if not all(map(math.isfinite, (start, end))) or end <= start:
+        start, end = p.get('start'), p.get('end')
+        if not valid_timestamp(start) or not valid_timestamp(end) or end <= start:
             raise ValueError('end must follow start')
+        details = p.get('details', {})
+        if not isinstance(details, dict):
+            raise ValueError('details must be an object')
         with self.lock, self.db:
             cur = self.db.execute('INSERT INTO labels(home,source,start,end,details) VALUES(?,?,?,?,?)',
-                (p['home_id'], p['source'], start, end, json.dumps(p.get('details', {}))))
+                (p['home_id'], p['source'], start, end, json.dumps(details)))
             return {'id': cur.lastrowid}
 
 

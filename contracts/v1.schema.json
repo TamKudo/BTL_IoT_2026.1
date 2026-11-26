@@ -1,0 +1,842 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BTL IoT Nhóm 10 v1 payload schemas",
+  "$defs": {
+    "id": {"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$"},
+    "timestamp": {"type":"string","format":"date-time","pattern":"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"},
+    "sourceLabel": {
+      "enum": [
+        "incense",
+        "frying",
+        "boiling",
+        "mosquito_incense",
+        "cleaning",
+        "occupied_room",
+        "outdoor_inflow",
+        "background",
+        "unknown",
+        "mixed"
+      ]
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "door_open": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+        "window_open": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+        "fan_on": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+        "hood_on": {"anyOf":[{"type":"boolean"},{"type":"null"}]},
+        "occupancy": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "sensorFlags": {
+      "type": "object",
+      "properties": {
+        "pms5003": {"enum":["ok","warming_up","stale","error"]},
+        "sgp41": {"enum":["ok","warming_up","stale","error"]},
+        "scd40": {"enum":["ok","warming_up","stale","error"]}
+      },
+      "required": ["pms5003","sgp41","scd40"],
+      "additionalProperties": false
+    },
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "schema_version": {"const":"1.0"},
+        "home_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "boot_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "seq": {"type":"integer","minimum":0},
+        "uptime_ms": {"type":"integer","minimum":0},
+        "timestamp": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "pm1": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "particles_gt_03": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_05": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_10": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_25": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_50": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_100": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "temperature": {"anyOf":[{"type":"number"},{"type":"null"}]},
+        "humidity": {"anyOf":[{"type":"number","minimum":0,"maximum":100},{"type":"null"}]},
+        "scd40_sample_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "time_synced": {"type":"boolean"},
+        "sensor_flags": {"$ref":"#/$defs/sensorFlags"}
+      },
+      "required": [
+        "schema_version",
+        "home_id",
+        "node_id",
+        "boot_id",
+        "room_id",
+        "seq",
+        "uptime_ms",
+        "timestamp",
+        "pm1",
+        "pm25",
+        "pm10",
+        "particles_gt_03",
+        "particles_gt_05",
+        "particles_gt_10",
+        "particles_gt_25",
+        "particles_gt_50",
+        "particles_gt_100",
+        "voc_raw",
+        "nox_raw",
+        "co2",
+        "temperature",
+        "humidity",
+        "scd40_sample_at",
+        "time_synced",
+        "sensor_flags"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"time_synced":{"const":true}}},
+          "then": {"properties":{"timestamp":{"$ref":"#/$defs/timestamp"}}},
+          "else": {"properties":{"timestamp":{"type":"null"},"scd40_sample_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"pms5003":{"const":"ok"}}}}},
+          "else": {
+            "properties": {
+              "pm1": {"type":"null"},
+              "pm25": {"type":"null"},
+              "pm10": {"type":"null"},
+              "particles_gt_03": {"type":"null"},
+              "particles_gt_05": {"type":"null"},
+              "particles_gt_10": {"type":"null"},
+              "particles_gt_25": {"type":"null"},
+              "particles_gt_50": {"type":"null"},
+              "particles_gt_100": {"type":"null"}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"sgp41":{"const":"ok"}}}}},
+          "else": {"properties":{"voc_raw":{"type":"null"},"nox_raw":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"scd40":{"const":"ok"}}}}},
+          "else": {
+            "properties": {
+              "co2": {"type":"null"},
+              "temperature": {"type":"null"},
+              "humidity": {"type":"null"},
+              "scd40_sample_at": {"type":"null"}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"sensor_flags":{"properties":{"scd40":{"const":"ok"}}},"time_synced":{"const":true}}
+          },
+          "then": {"properties":{"scd40_sample_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "reading": {
+      "type": "object",
+      "properties": {
+        "schema_version": {"const":"1.0"},
+        "home_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "boot_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "seq": {"type":"integer","minimum":0},
+        "uptime_ms": {"type":"integer","minimum":0},
+        "timestamp": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "pm1": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "particles_gt_03": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_05": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_10": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_25": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_50": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "particles_gt_100": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
+        "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+        "temperature": {"anyOf":[{"type":"number"},{"type":"null"}]},
+        "humidity": {"anyOf":[{"type":"number","minimum":0,"maximum":100},{"type":"null"}]},
+        "scd40_sample_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "time_synced": {"const":true},
+        "sensor_flags": {"$ref":"#/$defs/sensorFlags"},
+        "received_at": {"$ref":"#/$defs/timestamp"}
+      },
+      "required": [
+        "schema_version",
+        "home_id",
+        "node_id",
+        "boot_id",
+        "room_id",
+        "seq",
+        "uptime_ms",
+        "timestamp",
+        "pm1",
+        "pm25",
+        "pm10",
+        "particles_gt_03",
+        "particles_gt_05",
+        "particles_gt_10",
+        "particles_gt_25",
+        "particles_gt_50",
+        "particles_gt_100",
+        "voc_raw",
+        "nox_raw",
+        "co2",
+        "temperature",
+        "humidity",
+        "scd40_sample_at",
+        "time_synced",
+        "sensor_flags",
+        "received_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"time_synced":{"const":true}}},
+          "then": {"properties":{"timestamp":{"$ref":"#/$defs/timestamp"}}},
+          "else": {"properties":{"timestamp":{"type":"null"},"scd40_sample_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"pms5003":{"const":"ok"}}}}},
+          "else": {
+            "properties": {
+              "pm1": {"type":"null"},
+              "pm25": {"type":"null"},
+              "pm10": {"type":"null"},
+              "particles_gt_03": {"type":"null"},
+              "particles_gt_05": {"type":"null"},
+              "particles_gt_10": {"type":"null"},
+              "particles_gt_25": {"type":"null"},
+              "particles_gt_50": {"type":"null"},
+              "particles_gt_100": {"type":"null"}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"sgp41":{"const":"ok"}}}}},
+          "else": {"properties":{"voc_raw":{"type":"null"},"nox_raw":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"sensor_flags":{"properties":{"scd40":{"const":"ok"}}}}},
+          "else": {
+            "properties": {
+              "co2": {"type":"null"},
+              "temperature": {"type":"null"},
+              "humidity": {"type":"null"},
+              "scd40_sample_at": {"type":"null"}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"sensor_flags":{"properties":{"scd40":{"const":"ok"}}},"time_synced":{"const":true}}
+          },
+          "then": {"properties":{"scd40_sample_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "mqttStatus": {
+      "type": "object",
+      "properties": {
+        "schema_version": {"const":"1.0"},
+        "home_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "boot_id": {"$ref":"#/$defs/id"},
+        "online": {"type":"boolean"}
+      },
+      "required": ["schema_version","home_id","node_id","boot_id","online"],
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"}
+      },
+      "required": ["home_id","room_id","node_id"],
+      "additionalProperties": false
+    },
+    "nodeStatus": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "boot_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "online": {"type":"boolean"},
+        "last_seen_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "missing_packets": {"type":"integer","minimum":0},
+        "sensor_flags": {"anyOf":[{"$ref":"#/$defs/sensorFlags"},{"type":"null"}]}
+      },
+      "required": [
+        "home_id",
+        "room_id",
+        "node_id",
+        "boot_id",
+        "online",
+        "last_seen_at",
+        "missing_packets",
+        "sensor_flags"
+      ],
+      "additionalProperties": false
+    },
+    "labelCreate": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "context": {"$ref":"#/$defs/context"},
+        "details": {"anyOf":[{"type":"string"},{"type":"null"}]},
+        "label_quality": {"enum":["confirmed","uncertain"]}
+      },
+      "required": ["home_id","room_id","source_label","start_at","context","details"],
+      "additionalProperties": false
+    },
+    "labelPatch": {
+      "type": "object",
+      "properties": {
+        "revision": {"type":"integer","minimum":1},
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "end_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "state": {"enum":["active","completed","cancelled"]},
+        "context": {"$ref":"#/$defs/context"},
+        "details": {"anyOf":[{"type":"string"},{"type":"null"}]},
+        "label_quality": {"enum":["confirmed","uncertain"]}
+      },
+      "required": ["revision"],
+      "additionalProperties": false,
+      "minProperties": 2
+    },
+    "label": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "context": {"$ref":"#/$defs/context"},
+        "details": {"anyOf":[{"type":"string"},{"type":"null"}]},
+        "label_quality": {"enum":["confirmed","uncertain"]},
+        "label_id": {"$ref":"#/$defs/id"},
+        "revision": {"type":"integer","minimum":1},
+        "state": {"enum":["active","completed","cancelled"]},
+        "end_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]}
+      },
+      "required": [
+        "home_id",
+        "room_id",
+        "source_label",
+        "start_at",
+        "context",
+        "details",
+        "label_quality",
+        "label_id",
+        "revision",
+        "state",
+        "end_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"state":{"const":"active"}}},
+          "then": {"properties":{"end_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"state":{"const":"completed"}}},
+          "then": {"properties":{"end_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "featureSnapshot": {
+      "type": "object",
+      "properties": {
+        "as_of": {"$ref":"#/$defs/timestamp"},
+        "values": {
+          "type": "object",
+          "properties": {
+            "pm25_peak": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "pm25_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "pm25_slope": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "pm10_peak": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "pm25_pm10_ratio": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "voc_raw_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "nox_raw_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "co2_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "temperature_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "humidity_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
+            "duration_s": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
+            "valid_sample_ratio": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]}
+          },
+          "required": [
+            "pm25_peak",
+            "pm25_delta",
+            "pm25_slope",
+            "pm10_peak",
+            "pm25_pm10_ratio",
+            "voc_raw_delta",
+            "nox_raw_delta",
+            "co2_delta",
+            "temperature_delta",
+            "humidity_delta",
+            "duration_s",
+            "valid_sample_ratio"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": ["as_of","values"],
+      "additionalProperties": false
+    },
+    "eventCreate": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "detected_at": {"$ref":"#/$defs/timestamp"},
+        "feature_version": {"const":"features_v1"}
+      },
+      "required": ["home_id","room_id","node_id","start_at","detected_at","feature_version"],
+      "additionalProperties": false
+    },
+    "eventId": {
+      "type": "object",
+      "properties": {"event_id":{"$ref":"#/$defs/id"}},
+      "required": ["event_id"],
+      "additionalProperties": false
+    },
+    "eventPatch": {
+      "type": "object",
+      "properties": {
+        "status": {"enum":["ongoing","closed"]},
+        "end_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "features": {"anyOf":[{"$ref":"#/$defs/featureSnapshot"},{"type":"null"}]}
+      },
+      "required": ["status","end_at","features"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"status":{"const":"ongoing"}}},
+          "then": {"properties":{"end_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"status":{"const":"closed"}}},
+          "then": {"properties":{"end_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "eventPatched": {
+      "type": "object",
+      "properties": {"event_id":{"$ref":"#/$defs/id"},"status":{"enum":["ongoing","closed"]}},
+      "required": ["event_id","status"],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "event_id": {"$ref":"#/$defs/id"},
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "detected_at": {"$ref":"#/$defs/timestamp"},
+        "feature_version": {"const":"features_v1"},
+        "status": {"enum":["ongoing","closed"]},
+        "end_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "label_ids": {"type":"array","items":{"$ref":"#/$defs/id"}},
+        "features": {"anyOf":[{"$ref":"#/$defs/featureSnapshot"},{"type":"null"}]},
+        "predictions": {"type":"array","items":{"$ref":"#/$defs/prediction"}}
+      },
+      "required": [
+        "event_id",
+        "home_id",
+        "room_id",
+        "node_id",
+        "start_at",
+        "detected_at",
+        "feature_version",
+        "status",
+        "end_at",
+        "label_ids",
+        "features",
+        "predictions"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"status":{"const":"ongoing"}}},
+          "then": {"properties":{"end_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"status":{"const":"closed"}}},
+          "then": {"properties":{"end_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "eventSummary": {
+      "type": "object",
+      "properties": {
+        "event_id": {"$ref":"#/$defs/id"},
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"$ref":"#/$defs/id"},
+        "node_id": {"$ref":"#/$defs/id"},
+        "start_at": {"$ref":"#/$defs/timestamp"},
+        "detected_at": {"$ref":"#/$defs/timestamp"},
+        "feature_version": {"const":"features_v1"},
+        "status": {"enum":["ongoing","closed"]},
+        "end_at": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
+        "label_ids": {"type":"array","items":{"$ref":"#/$defs/id"}},
+        "latest_prediction": {"anyOf":[{"$ref":"#/$defs/prediction"},{"type":"null"}]}
+      },
+      "required": [
+        "event_id",
+        "home_id",
+        "room_id",
+        "node_id",
+        "start_at",
+        "detected_at",
+        "feature_version",
+        "status",
+        "end_at",
+        "label_ids",
+        "latest_prediction"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"properties":{"status":{"const":"ongoing"}}},
+          "then": {"properties":{"end_at":{"type":"null"}}}
+        },
+        {
+          "if": {"properties":{"status":{"const":"closed"}}},
+          "then": {"properties":{"end_at":{"$ref":"#/$defs/timestamp"}}}
+        }
+      ]
+    },
+    "predictionCreate": {
+      "type": "object",
+      "properties": {
+        "window_s": {"enum":[30,60,120,null]},
+        "as_of": {"$ref":"#/$defs/timestamp"},
+        "feature_version": {"const":"features_v1"},
+        "features": {"$ref":"#/$defs/featureSnapshot"},
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "confidence": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]},
+        "model_version": {"$ref":"#/$defs/id"},
+        "method": {"enum":["rule","rf","xgb","llm"]},
+        "decision_status": {"enum":["accepted","uncertain","mixed"]},
+        "review_of_prediction_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "explanation": {"type":"string"},
+        "follow_up_question": {"anyOf":[{"type":"string"},{"type":"null"}]}
+      },
+      "required": [
+        "window_s",
+        "as_of",
+        "feature_version",
+        "features",
+        "source_label",
+        "confidence",
+        "model_version",
+        "method",
+        "decision_status",
+        "review_of_prediction_id"
+      ],
+      "additionalProperties": false,
+      "if": {"properties":{"method":{"const":"llm"}}},
+      "then": {
+        "properties": {"review_of_prediction_id":{"$ref":"#/$defs/id"},"confidence":{"type":"null"}},
+        "required": ["explanation","follow_up_question"]
+      },
+      "else": {"properties":{"review_of_prediction_id":{"type":"null"}}}
+    },
+    "prediction": {
+      "type": "object",
+      "properties": {
+        "window_s": {"enum":[30,60,120,null]},
+        "as_of": {"$ref":"#/$defs/timestamp"},
+        "feature_version": {"const":"features_v1"},
+        "features": {"$ref":"#/$defs/featureSnapshot"},
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "confidence": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]},
+        "model_version": {"$ref":"#/$defs/id"},
+        "method": {"enum":["rule","rf","xgb","llm"]},
+        "decision_status": {"enum":["accepted","uncertain","mixed"]},
+        "review_of_prediction_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "event_id": {"$ref":"#/$defs/id"},
+        "prediction_id": {"$ref":"#/$defs/id"},
+        "explanation": {"type":"string"},
+        "follow_up_question": {"anyOf":[{"type":"string"},{"type":"null"}]}
+      },
+      "required": [
+        "window_s",
+        "as_of",
+        "feature_version",
+        "features",
+        "source_label",
+        "confidence",
+        "model_version",
+        "method",
+        "decision_status",
+        "review_of_prediction_id",
+        "event_id",
+        "prediction_id"
+      ],
+      "additionalProperties": false,
+      "if": {"properties":{"method":{"const":"llm"}}},
+      "then": {
+        "properties": {"review_of_prediction_id":{"$ref":"#/$defs/id"},"confidence":{"type":"null"}},
+        "required": ["explanation","follow_up_question"]
+      },
+      "else": {"properties":{"review_of_prediction_id":{"type":"null"}}}
+    },
+    "predictionId": {
+      "type": "object",
+      "properties": {"prediction_id":{"$ref":"#/$defs/id"}},
+      "required": ["prediction_id"],
+      "additionalProperties": false
+    },
+    "llmReviewRequest": {
+      "type": "object",
+      "properties": {
+        "event_id": {"$ref":"#/$defs/id"},
+        "review_of_prediction_id": {"$ref":"#/$defs/id"},
+        "as_of": {"$ref":"#/$defs/timestamp"},
+        "window_s": {"enum":[30,60,120,null]},
+        "feature_version": {"const":"features_v1"},
+        "features": {"$ref":"#/$defs/featureSnapshot"},
+        "top_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_label": {"$ref":"#/$defs/sourceLabel"},
+              "confidence": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]}
+            },
+            "required": ["source_label","confidence"],
+            "additionalProperties": false
+          }
+        },
+        "context": {"$ref":"#/$defs/context"}
+      },
+      "required": [
+        "event_id",
+        "review_of_prediction_id",
+        "as_of",
+        "window_s",
+        "feature_version",
+        "features",
+        "top_candidates"
+      ],
+      "additionalProperties": false
+    },
+    "llmReviewResponse": {
+      "type": "object",
+      "properties": {
+        "source_label": {"$ref":"#/$defs/sourceLabel"},
+        "decision_status": {"enum":["accepted","uncertain","mixed"]},
+        "model_version": {"$ref":"#/$defs/id"},
+        "explanation": {"type":"string"},
+        "follow_up_question": {"anyOf":[{"type":"string"},{"type":"null"}]}
+      },
+      "required": ["source_label","decision_status","model_version","explanation","follow_up_question"],
+      "additionalProperties": false
+    },
+    "weeklyReport": {
+      "type": "object",
+      "properties": {
+        "home_id": {"$ref":"#/$defs/id"},
+        "room_id": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "week_start": {"type":"string","format":"date","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},
+        "week_end": {"type":"string","format":"date","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},
+        "generated_at": {"$ref":"#/$defs/timestamp"},
+        "coverage_ratio": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]},
+        "by_source": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_label": {"$ref":"#/$defs/sourceLabel"},
+              "event_count": {"type":"integer","minimum":0},
+              "duration_s": {"type":"number","minimum":0},
+              "pm25_integral_ug_min_m3": {"type":"number","minimum":0}
+            },
+            "required": ["source_label","event_count","duration_s","pm25_integral_ug_min_m3"],
+            "additionalProperties": false
+          }
+        },
+        "unclassified_duration_s": {"type":"number","minimum":0},
+        "recommendations": {"type":"array","items":{"type":"string"}}
+      },
+      "required": [
+        "home_id",
+        "room_id",
+        "week_start",
+        "week_end",
+        "generated_at",
+        "coverage_ratio",
+        "by_source",
+        "unclassified_duration_s",
+        "recommendations"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "enum": [
+                "VALIDATION_ERROR",
+                "UNAUTHENTICATED",
+                "FORBIDDEN",
+                "NOT_FOUND",
+                "NO_READING",
+                "NO_REPORT",
+                "CONFLICT",
+                "INTERNAL_ERROR",
+                "SERVICE_UNAVAILABLE"
+              ]
+            },
+            "message": {"type":"string"}
+          },
+          "required": ["code","message"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["error"],
+      "additionalProperties": false
+    },
+    "telemetryFixtures": {
+      "type": "object",
+      "properties": {
+        "valid": {"$ref":"#/$defs/telemetry"},
+        "duplicate": {"$ref":"#/$defs/telemetry"},
+        "sensor_unavailable": {"$ref":"#/$defs/telemetry"},
+        "unsynced": {"$ref":"#/$defs/telemetry"},
+        "reboot": {"$ref":"#/$defs/telemetry"},
+        "status_online": {"$ref":"#/$defs/mqttStatus"},
+        "status_lwt": {"$ref":"#/$defs/mqttStatus"}
+      },
+      "required": ["valid","duplicate","sensor_unavailable","unsynced","reboot","status_online","status_lwt"],
+      "additionalProperties": false
+    },
+    "restFixtures": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "properties": {
+            "items": {"type":"array","items":{"$ref":"#/$defs/node"}},
+            "next_cursor": {"anyOf":[{"type":"string"},{"type":"null"}]}
+          },
+          "required": ["items","next_cursor"],
+          "additionalProperties": false
+        },
+        "node_status": {"$ref":"#/$defs/nodeStatus"},
+        "readings": {
+          "type": "object",
+          "properties": {
+            "items": {"type":"array","items":{"$ref":"#/$defs/reading"}},
+            "next_cursor": {"anyOf":[{"type":"string"},{"type":"null"}]}
+          },
+          "required": ["items","next_cursor"],
+          "additionalProperties": false
+        },
+        "latest": {"$ref":"#/$defs/reading"},
+        "label_create_request": {"$ref":"#/$defs/labelCreate"},
+        "label_create_response": {"$ref":"#/$defs/label"},
+        "label_patch_request": {"$ref":"#/$defs/labelPatch"},
+        "label_patch_response": {"$ref":"#/$defs/label"},
+        "labels": {
+          "type": "object",
+          "properties": {
+            "items": {"type":"array","items":{"$ref":"#/$defs/label"}},
+            "next_cursor": {"anyOf":[{"type":"string"},{"type":"null"}]}
+          },
+          "required": ["items","next_cursor"],
+          "additionalProperties": false
+        },
+        "events": {
+          "type": "object",
+          "properties": {
+            "items": {"type":"array","items":{"$ref":"#/$defs/eventSummary"}},
+            "next_cursor": {"anyOf":[{"type":"string"},{"type":"null"}]}
+          },
+          "required": ["items","next_cursor"],
+          "additionalProperties": false
+        },
+        "weekly_report": {"$ref":"#/$defs/weeklyReport"},
+        "no_reading_error": {"$ref":"#/$defs/error"},
+        "label_conflict_error": {"$ref":"#/$defs/error"}
+      },
+      "required": [
+        "nodes",
+        "node_status",
+        "readings",
+        "latest",
+        "label_create_request",
+        "label_create_response",
+        "label_patch_request",
+        "label_patch_response",
+        "labels",
+        "events",
+        "weekly_report",
+        "no_reading_error",
+        "label_conflict_error"
+      ],
+      "additionalProperties": false
+    },
+    "eventFixtures": {
+      "type": "object",
+      "properties": {
+        "event_create_request": {"$ref":"#/$defs/eventCreate"},
+        "event_create_response": {"$ref":"#/$defs/eventId"},
+        "prediction_create_request": {"$ref":"#/$defs/predictionCreate"},
+        "prediction_create_response": {"$ref":"#/$defs/predictionId"},
+        "llm_review_request": {"$ref":"#/$defs/llmReviewRequest"},
+        "llm_review_response": {"$ref":"#/$defs/llmReviewResponse"},
+        "llm_prediction_request": {"$ref":"#/$defs/predictionCreate"},
+        "llm_prediction_response": {"$ref":"#/$defs/predictionId"},
+        "event_patch_request": {"$ref":"#/$defs/eventPatch"},
+        "event_patch_response": {"$ref":"#/$defs/eventPatched"},
+        "final_prediction_request": {"$ref":"#/$defs/predictionCreate"},
+        "final_prediction_response": {"$ref":"#/$defs/predictionId"},
+        "event_detail_response": {"$ref":"#/$defs/event"}
+      },
+      "required": [
+        "event_create_request",
+        "event_create_response",
+        "prediction_create_request",
+        "prediction_create_response",
+        "llm_review_request",
+        "llm_review_response",
+        "llm_prediction_request",
+        "llm_prediction_response",
+        "event_patch_request",
+        "event_patch_response",
+        "final_prediction_request",
+        "final_prediction_response",
+        "event_detail_response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

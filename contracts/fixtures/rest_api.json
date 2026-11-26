@@ -1,0 +1,187 @@
+{
+  "nodes": {"items":[{"home_id":"H01","room_id":"R01","node_id":"N01"}],"next_cursor":null},
+  "node_status": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "node_id": "N01",
+    "boot_id": "B001",
+    "online": true,
+    "last_seen_at": "2026-11-26T01:00:00.120Z",
+    "missing_packets": 0,
+    "sensor_flags": {"pms5003":"ok","sgp41":"ok","scd40":"ok"}
+  },
+  "readings": {
+    "items": [
+      {
+        "schema_version": "1.0",
+        "home_id": "H01",
+        "node_id": "N01",
+        "boot_id": "B001",
+        "room_id": "R01",
+        "seq": 120,
+        "uptime_ms": 120000,
+        "timestamp": "2026-11-26T01:00:00.000Z",
+        "pm1": 8,
+        "pm25": 12,
+        "pm10": 18,
+        "particles_gt_03": 1100,
+        "particles_gt_05": 340,
+        "particles_gt_10": 90,
+        "particles_gt_25": 12,
+        "particles_gt_50": 2,
+        "particles_gt_100": 0,
+        "voc_raw": 25000,
+        "nox_raw": 14000,
+        "co2": 650,
+        "temperature": 25.4,
+        "humidity": 62.1,
+        "scd40_sample_at": "2026-11-26T00:59:57.000Z",
+        "time_synced": true,
+        "sensor_flags": {"pms5003":"ok","sgp41":"ok","scd40":"ok"},
+        "received_at": "2026-11-26T01:00:00.120Z"
+      }
+    ],
+    "next_cursor": null
+  },
+  "latest": {
+    "schema_version": "1.0",
+    "home_id": "H01",
+    "node_id": "N01",
+    "boot_id": "B001",
+    "room_id": "R01",
+    "seq": 120,
+    "uptime_ms": 120000,
+    "timestamp": "2026-11-26T01:00:00.000Z",
+    "pm1": 8,
+    "pm25": 12,
+    "pm10": 18,
+    "particles_gt_03": 1100,
+    "particles_gt_05": 340,
+    "particles_gt_10": 90,
+    "particles_gt_25": 12,
+    "particles_gt_50": 2,
+    "particles_gt_100": 0,
+    "voc_raw": 25000,
+    "nox_raw": 14000,
+    "co2": 650,
+    "temperature": 25.4,
+    "humidity": 62.1,
+    "scd40_sample_at": "2026-11-26T00:59:57.000Z",
+    "time_synced": true,
+    "sensor_flags": {"pms5003":"ok","sgp41":"ok","scd40":"ok"},
+    "received_at": "2026-11-26T01:00:00.120Z"
+  },
+  "label_create_request": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "source_label": "occupied_room",
+    "start_at": "2026-11-26T01:00:00Z",
+    "context": {"window_open":true,"occupancy":3},
+    "details": null
+  },
+  "label_create_response": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "source_label": "occupied_room",
+    "start_at": "2026-11-26T01:00:00Z",
+    "context": {"window_open":true,"occupancy":3},
+    "details": null,
+    "label_id": "L001",
+    "state": "active",
+    "end_at": null,
+    "label_quality": "confirmed",
+    "revision": 1
+  },
+  "label_patch_request": {"revision":1,"state":"completed","end_at":"2026-11-26T01:02:00Z"},
+  "label_patch_response": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "source_label": "occupied_room",
+    "start_at": "2026-11-26T01:00:00Z",
+    "context": {"window_open":true,"occupancy":3},
+    "details": null,
+    "label_id": "L001",
+    "state": "completed",
+    "end_at": "2026-11-26T01:02:00Z",
+    "label_quality": "confirmed",
+    "revision": 2
+  },
+  "labels": {
+    "items": [
+      {
+        "home_id": "H01",
+        "room_id": "R01",
+        "source_label": "occupied_room",
+        "start_at": "2026-11-26T01:00:00Z",
+        "context": {"window_open":true,"occupancy":3},
+        "details": null,
+        "label_id": "L001",
+        "state": "completed",
+        "end_at": "2026-11-26T01:02:00Z",
+        "label_quality": "confirmed",
+        "revision": 2
+      }
+    ],
+    "next_cursor": null
+  },
+  "events": {
+    "items": [
+      {
+        "home_id": "H01",
+        "room_id": "R01",
+        "node_id": "N01",
+        "start_at": "2026-11-26T01:00:00Z",
+        "detected_at": "2026-11-26T01:00:03Z",
+        "feature_version": "features_v1",
+        "event_id": "E001",
+        "status": "closed",
+        "end_at": "2026-11-26T01:02:00Z",
+        "label_ids": ["L001"],
+        "latest_prediction": {
+          "window_s": null,
+          "as_of": "2026-11-26T01:02:00Z",
+          "feature_version": "features_v1",
+          "features": {
+            "as_of": "2026-11-26T01:02:00Z",
+            "values": {
+              "pm25_peak": 39,
+              "pm25_delta": 27,
+              "pm25_slope": 0.42,
+              "pm10_peak": 46,
+              "pm25_pm10_ratio": 0.85,
+              "voc_raw_delta": 230,
+              "nox_raw_delta": null,
+              "co2_delta": 180,
+              "temperature_delta": 0.5,
+              "humidity_delta": 0.9,
+              "duration_s": 120,
+              "valid_sample_ratio": 0.97
+            }
+          },
+          "source_label": "unknown",
+          "confidence": null,
+          "model_version": "rf-v1",
+          "method": "rf",
+          "decision_status": "uncertain",
+          "review_of_prediction_id": null,
+          "prediction_id": "P003",
+          "event_id": "E001"
+        }
+      }
+    ],
+    "next_cursor": null
+  },
+  "weekly_report": {
+    "home_id": "H01",
+    "room_id": "R01",
+    "week_start": "2026-11-23",
+    "week_end": "2026-11-30",
+    "generated_at": "2026-11-30T01:00:00Z",
+    "coverage_ratio": 0.8,
+    "by_source": [{"source_label":"unknown","event_count":1,"duration_s":120,"pm25_integral_ug_min_m3":54}],
+    "unclassified_duration_s": 120,
+    "recommendations": []
+  },
+  "no_reading_error": {"error":{"code":"NO_READING","message":"No reading for this node"}},
+  "label_conflict_error": {"error":{"code":"CONFLICT","message":"Label revision has changed"}}
+}
