@@ -1,6 +1,6 @@
 # Tài liệu Cơ sở Dữ liệu — Backend v1 (SQLite WAL)
 
-> **Nguồn đối chiếu trực tiếp:** [backend/app/schema.sql](../backend/app/schema.sql) và [Data_API_Contract.md](Data_API_Contract.md).
+> **Nguồn đối chiếu trực tiếp:** [backend/app/core/schema.sql](../backend/app/core/schema.sql) và [Data_API_Contract.md](Data_API_Contract.md).
 >
 > **Cấu trúc gồm 9 bảng:** 8 bảng chính theo Mục 1.5 của Contract (`homes`, `nodes`, `sensor_readings`, `node_status`, `label_sessions`, `detected_events`, `predictions`, `weekly_reports`) + 1 bảng kỹ thuật nhỏ (`idempotency_keys`) phục vụ chống tạo trùng khi retry `POST`.
 

@@ -6,8 +6,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backend.app.config import load_settings
-from backend.app.db import Database, canonical_hash, make_id, normalize_utc, parse_utc
+from backend.app.core.config import load_settings
+from backend.app.core.db import (
+    Database,
+    canonical_hash,
+    make_id,
+    normalize_utc,
+    parse_utc,
+)
 
 T0, T1, T2 = '2026-11-26T01:00:00.000Z', '2026-11-26T01:01:00.000Z', '2026-11-26T01:02:00.000Z'
 
