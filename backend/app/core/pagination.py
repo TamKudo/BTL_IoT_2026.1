@@ -47,6 +47,8 @@ def encode_cursor(keys: list[str | int], filters: Mapping[str, object]) -> str:
 
 
 def decode_cursor(cursor: str, expected_arity: int, filters: Mapping[str, object]) -> list[str | int]:
+    if not cursor or len(cursor) > 1024:
+        raise AppError('VALIDATION_ERROR', 'Invalid pagination cursor')
     try:
         padded = cursor + '=' * (-len(cursor) % 4)
         payload = json.loads(base64.urlsafe_b64decode(padded.encode('ascii')).decode('utf-8'))

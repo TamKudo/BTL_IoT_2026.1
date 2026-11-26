@@ -26,10 +26,11 @@ def _validate_iso_date(value: str) -> str:
     return value
 
 
+SQLITE_MAX_INT = 2**63 - 1
 IdStr = Annotated[str, Field(min_length=1, max_length=64, pattern=r'^[A-Za-z0-9_-]+$')]
 UtcTimestamp = Annotated[str, AfterValidator(_validate_utc)]
 IsoDate = Annotated[str, AfterValidator(_validate_iso_date)]
-NonNegInt = Annotated[int, Field(ge=0)]
+NonNegInt = Annotated[int, Field(ge=0, le=SQLITE_MAX_INT)]
 NonNegNum = Annotated[int | float, Field(ge=0)]
 UnitFloat = Annotated[int | float, Field(ge=0, le=1)]
 HumidityNum = Annotated[int | float, Field(ge=0, le=100)]

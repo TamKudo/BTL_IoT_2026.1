@@ -105,6 +105,8 @@ class TestDbAndConfig(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_utc('2026-11-26T08:00:00+07:00')
         self.assertEqual(canonical_hash({'b': 1, 'a': 2}), canonical_hash({'a': 2, 'b': 1}))
+        with self.assertRaises(ValueError):
+            canonical_hash({'bad': float('nan')})
         self.assertTrue(make_id('E').startswith('E_'))
 
         cfg = load_settings(env={
@@ -114,8 +116,15 @@ class TestDbAndConfig(unittest.TestCase):
         self.assertTrue(cfg.api_tokens['tok1'].can_access_home('H01'))
         self.assertFalse(cfg.api_tokens['tok1'].can_access_home('H02'))
         self.assertTrue(cfg.api_tokens['svc'].can_access_home('H99'))
-        with self.assertRaises(ValueError):
-            load_settings(env={'API_TOKENS_JSON': '{"bad":{"role":"invalid","homes":["H01"]}}'})
+        for bad_env in (
+            {'API_TOKENS_JSON': '{"bad":{"role":"invalid","homes":["H01"]}}'},
+            {'API_TOKENS_JSON': '{"bad":{"role":"user","homes":[]}}'},
+            {'API_TOKENS_JSON': '{"t1":{"id":"dup","role":"user","homes":["H01"]},"t2":{"id":"dup","role":"user","homes":["H02"]}}'},
+            {'LLM_TIMEOUT_S': 'nan'},
+            {'LLM_TIMEOUT_S': 'inf'},
+        ):
+            with self.assertRaises(ValueError):
+                load_settings(env=bad_env)
 
 
 if __name__ == '__main__':

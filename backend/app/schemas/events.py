@@ -98,6 +98,8 @@ class PredictionCreateIn(StrictModel):
 
     @model_validator(mode='after')
     def _check_method_rules(self) -> PredictionCreateIn:
+        if parse_utc(self.features.as_of) != parse_utc(self.as_of):
+            raise ValueError('features.as_of must match prediction as_of')
         if 'explanation' in self.model_fields_set and self.explanation is None:
             raise ValueError('explanation cannot be null')
         if self.method == 'llm':
@@ -112,10 +114,11 @@ class PredictionCreateIn(StrictModel):
     @model_serializer(mode='wrap')
     def _serialize(self, handler: Any) -> dict[str, Any]:
         data = handler(self)
-        if self.method != 'llm' and self.explanation is None:
-            data.pop('explanation', None)
-        if self.method != 'llm' and 'follow_up_question' not in self.model_fields_set:
-            data.pop('follow_up_question', None)
+        if self.method != 'llm':
+            if self.explanation is None:
+                data.pop('explanation', None)
+            if self.follow_up_question is None:
+                data.pop('follow_up_question', None)
         return data
 
 
@@ -169,6 +172,8 @@ class LlmReviewRequest(StrictModel):
 
     @model_validator(mode='after')
     def _check_optional_context(self) -> LlmReviewRequest:
+        if parse_utc(self.features.as_of) != parse_utc(self.as_of):
+            raise ValueError('features.as_of must match review as_of')
         if 'context' in self.model_fields_set and self.context is None:
             raise ValueError('context must be an object when provided')
         return self

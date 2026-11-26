@@ -61,7 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_readings_home_room_time
 CREATE TABLE IF NOT EXISTS node_status (
   node_id TEXT PRIMARY KEY REFERENCES nodes(node_id),
   home_id TEXT NOT NULL REFERENCES homes(home_id),
-  room_id TEXT NOT NULL,
+  room_id TEXT NOT NULL CHECK (length(room_id) BETWEEN 1 AND 64),
   boot_id TEXT,
   status_state TEXT NOT NULL DEFAULT 'offline'
     CHECK (status_state IN ('offline', 'awaiting_confirm', 'online_pending', 'online_confirmed')),
@@ -172,6 +172,7 @@ CREATE TABLE IF NOT EXISTS weekly_reports (
   unclassified_duration_s REAL NOT NULL CHECK (unclassified_duration_s >= 0),
   recommendations_json TEXT NOT NULL,
   PRIMARY KEY (home_id, room_scope, week_start),
+  CHECK (week_end > week_start),
   CHECK (
     (room_id IS NULL AND room_scope = '__ALL__')
     OR (room_id IS NOT NULL AND room_scope = room_id)

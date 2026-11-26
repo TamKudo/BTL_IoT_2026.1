@@ -142,6 +142,7 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
         bad_telemetry_mutations: list[tuple[str, dict[str, Any]]] = [
             ('bool_as_num', {'pm25': True}),
             ('bool_as_int', {'seq': False}),
+            ('int64_overflow', {'seq': 2**63}),
             ('str_as_num', {'co2': '650'}),
             ('nan_value', {'pm25': float('nan')}),
             ('inf_value', {'pm25': float('inf')}),
@@ -176,6 +177,16 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
         bad_ml_exp['explanation'] = None
         with self.assertRaises(ValidationError):
             PredictionCreateIn.model_validate(bad_ml_exp)
+
+        bad_ml_asof = copy.deepcopy(pred_fx['prediction_create_request'])
+        bad_ml_asof['features']['as_of'] = '2026-11-26T01:05:00Z'
+        with self.assertRaises(ValidationError):
+            PredictionCreateIn.model_validate(bad_ml_asof)
+
+        bad_review_asof = copy.deepcopy(pred_fx['llm_review_request'])
+        bad_review_asof['features']['as_of'] = '2026-11-26T01:05:00Z'
+        with self.assertRaises(ValidationError):
+            LlmReviewRequest.model_validate(bad_review_asof)
 
         bad_llm = copy.deepcopy(pred_fx['llm_prediction_request'])
         bad_llm['confidence'] = 0.8
@@ -270,6 +281,10 @@ class TestErrorsAuthAndPagination(unittest.TestCase):
             decode_cursor(cur, 2, filters)
         with self.assertRaises(AppError):
             decode_cursor('not-valid-base64!!!', 4, filters)
+        with self.assertRaises(AppError):
+            decode_cursor('', 4, filters)
+        with self.assertRaises(AppError):
+            decode_cursor('a' * 1025, 4, filters)
 
     def test_response_helpers_match_contract(self) -> None:
         fx = _load_fixture('rest_api.json')

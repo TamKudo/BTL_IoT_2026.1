@@ -39,7 +39,9 @@ def now_utc_iso() -> str:
 
 
 def canonical_hash(payload: object) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False
+    ).encode('utf-8')
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -67,6 +69,8 @@ class Database:
     def init_schema(self) -> None:
         sql = SCHEMA_PATH.read_text(encoding='utf-8')
         with self._lock:
+            if self._tx_depth != 0:
+                raise RuntimeError('Cannot run init_schema inside an active transaction')
             self.conn.executescript(sql)
 
     @contextmanager
