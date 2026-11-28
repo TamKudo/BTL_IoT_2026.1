@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.app.api.v1_labels import router as labels_router
 from backend.app.api.v1_nodes_readings import router as nodes_readings_router
 from backend.app.core.config import Settings, load_settings
 from backend.app.core.db import Database
@@ -120,4 +121,5 @@ def create_app(
         return ok({'ok': True})
 
     app.include_router(nodes_readings_router)
+    app.include_router(labels_router)
     return app

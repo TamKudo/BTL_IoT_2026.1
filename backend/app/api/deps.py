@@ -44,10 +44,7 @@ def get_internal_token(token: TokenDep) -> TokenInfo:
 def get_idempotency_key(
     idempotency_key: Annotated[str | None, Header(alias='Idempotency-Key')] = None,
 ) -> str | None:
-    if idempotency_key is None:
-        return None
-    stripped = idempotency_key.strip()
-    return stripped or None
+    return idempotency_key
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
