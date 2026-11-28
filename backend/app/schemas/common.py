@@ -21,7 +21,7 @@ def _validate_utc(value: str) -> str:
 
 def _validate_iso_date(value: str) -> str:
     if not DATE_RE.match(value):
-        raise ValueError('Date must match YYYY-MM-DD')
+        raise ValueError('Ngày phải đúng định dạng YYYY-MM-DD')
     date.fromisoformat(value)
     return value
 

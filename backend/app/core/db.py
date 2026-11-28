@@ -18,7 +18,7 @@ UTC_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$')
 
 def parse_utc(value: str) -> datetime:
     if not isinstance(value, str) or not UTC_RE.match(value):
-        raise ValueError(f'Invalid UTC timestamp: {value!r}')
+        raise ValueError(f'Mốc thời gian UTC không hợp lệ (cần dạng YYYY-MM-DDTHH:MM:SSZ): {value!r}')
     return datetime.fromisoformat(value[:-1] + '+00:00')
 
 

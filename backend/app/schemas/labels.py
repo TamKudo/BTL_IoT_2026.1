@@ -41,10 +41,10 @@ class LabelPatchIn(StrictModel):
     @model_validator(mode='after')
     def _check_patch_fields(self) -> LabelPatchIn:
         if len(self.model_fields_set) < 2:
-            raise ValueError('PATCH must include revision and at least one field to update')
+            raise ValueError('Yêu cầu PATCH phải gồm revision và ít nhất một trường cần cập nhật')
         for key in ('source_label', 'start_at', 'state', 'context', 'label_quality'):
             if key in self.model_fields_set and getattr(self, key) is None:
-                raise ValueError(f'{key} cannot be null')
+                raise ValueError(f'Trường {key} không được phép là null')
         return self
 
 
@@ -57,9 +57,9 @@ class LabelOut(LabelCreateIn):
     @model_validator(mode='after')
     def _check_label_state(self) -> LabelOut:
         if self.state == 'active' and self.end_at is not None:
-            raise ValueError('active label must have end_at=null')
+            raise ValueError('Phiên nhãn ở trạng thái active phải có end_at là null')
         if self.state == 'completed' and (self.end_at is None or parse_utc(self.end_at) <= parse_utc(self.start_at)):
-            raise ValueError('completed label requires end_at > start_at')
+            raise ValueError('Phiên nhãn đã hoàn thành (completed) phải có end_at lớn hơn start_at')
         if self.state == 'cancelled' and self.end_at is not None and parse_utc(self.end_at) <= parse_utc(self.start_at):
-            raise ValueError('cancelled label end_at must follow start_at')
+            raise ValueError('Phiên nhãn đã hủy (cancelled) có end_at phải lớn hơn start_at')
         return self
