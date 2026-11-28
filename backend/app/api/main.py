@@ -22,7 +22,9 @@ from backend.app.core.db import Database
 from backend.app.core.errors import AppError, ErrorCode
 from backend.app.core.logging_utils import get_logger, setup_logging
 from backend.app.core.responses import error_response, ok
+from backend.app.schemas import ReadingOut
 from backend.app.services.llm_review import LlmReviewerFn
+from backend.app.workers.mqtt_client import MqttWorker
 
 logger = get_logger('api')
 
@@ -84,6 +86,8 @@ def create_app(
     init_logging: bool = False,
     clock: Callable[[], datetime] | None = None,
     llm_reviewer: LlmReviewerFn | None = None,
+    on_reading: Callable[[ReadingOut], None] | None = None,
+    mqtt_worker: MqttWorker | None = None,
 ) -> FastAPI:
     resolved_settings = settings if settings is not None else load_settings()
     owns_db = db is None
@@ -93,12 +97,20 @@ def create_app(
     if init_logging:
         setup_logging(resolved_settings.log_path, resolved_settings.log_level)
 
+    resolved_worker = mqtt_worker
+    if resolved_worker is None and resolved_settings.mqtt_enabled:
+        resolved_worker = MqttWorker(resolved_settings, resolved_db, on_reading=on_reading)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        logger.info('Backend API started db=%s', resolved_settings.db_path)
+        if resolved_worker is not None:
+            resolved_worker.start()
+        logger.info('Backend API started db=%s mqtt=%s', resolved_settings.db_path, resolved_worker is not None)
         try:
             yield
         finally:
+            if resolved_worker is not None:
+                resolved_worker.stop()
             if owns_db:
                 resolved_db.close()
             logger.info('Backend API stopped')
@@ -108,6 +120,7 @@ def create_app(
     app.state.db = resolved_db
     app.state.clock = clock
     app.state.llm_reviewer = llm_reviewer
+    app.state.mqtt_worker = resolved_worker
 
     if resolved_settings.cors_origins:
         app.add_middleware(
