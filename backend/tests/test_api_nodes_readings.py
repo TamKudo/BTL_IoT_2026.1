@@ -98,17 +98,20 @@ class TestApiNodesAndReadings(unittest.TestCase):
         self.assertEqual(res_forbid.status_code, 403)
         _assert_schema(res_forbid.json(), 'error')
         self.assertEqual(res_forbid.json()['error']['code'], 'FORBIDDEN')
+        self.assertIn('Không có quyền truy cập', res_forbid.json()['error']['message'])
 
         res_not_found = self.client.get('/api/v1/unknown-route', headers=self.h01_hdr)
         self.assertEqual(res_not_found.status_code, 404)
         _assert_schema(res_not_found.json(), 'error')
         self.assertEqual(res_not_found.json()['error']['code'], 'NOT_FOUND')
+        self.assertIn('Không tìm thấy', res_not_found.json()['error']['message'])
 
-        # Invalid query parameter type converts FastAPI 422 -> Contract 400 VALIDATION_ERROR.
+        # Invalid query parameter type converts FastAPI 422 -> Contract 400 VALIDATION_ERROR (Vietnamese).
         res_bad_limit = self.client.get('/api/v1/readings', params={'limit': 'abc'}, headers=self.h01_hdr)
         self.assertEqual(res_bad_limit.status_code, 400)
         _assert_schema(res_bad_limit.json(), 'error')
         self.assertEqual(res_bad_limit.json()['error']['code'], 'VALIDATION_ERROR')
+        self.assertIn('số nguyên', res_bad_limit.json()['error']['message'])
 
     def test_nodes_listing_and_cursor_pagination(self) -> None:
         res_h01 = self.client.get('/api/v1/nodes', headers=self.h01_hdr)

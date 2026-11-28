@@ -5,10 +5,13 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.app.core.auth import INTERNAL_ROLES, authenticate_header, require_roles
 from backend.app.core.config import Settings, TokenInfo
 from backend.app.core.db import Database
+
+_http_bearer = HTTPBearer(auto_error=False)
 
 
 def get_settings(request: Request) -> Settings:
@@ -28,9 +31,9 @@ def get_now(request: Request) -> datetime:
 
 def get_current_token(
     request: Request,
-    authorization: Annotated[str | None, Header()] = None,
+    _bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(_http_bearer)] = None,
 ) -> TokenInfo:
-    return authenticate_header(authorization, get_settings(request))
+    return authenticate_header(request.headers.get('authorization'), get_settings(request))
 
 
 TokenDep = Annotated[TokenInfo, Depends(get_current_token)]

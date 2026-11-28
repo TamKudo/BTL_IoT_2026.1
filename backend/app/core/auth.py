@@ -11,28 +11,28 @@ INTERNAL_ROLES = frozenset({'service', 'admin'})
 
 def authenticate_header(authorization: str | None, settings: Settings) -> TokenInfo:
     if not authorization or not isinstance(authorization, str):
-        raise AppError('UNAUTHENTICATED', 'Missing Authorization header')
+        raise AppError('UNAUTHENTICATED', 'Thiếu header Authorization')
     scheme, _, token = authorization.partition(' ')
     candidate = token.strip()
     if scheme.lower() != 'bearer' or not candidate:
-        raise AppError('UNAUTHENTICATED', 'Authorization header must use Bearer token')
+        raise AppError('UNAUTHENTICATED', 'Header Authorization phải có dạng Bearer <token>')
     matched: TokenInfo | None = None
     for secret, info in settings.api_tokens.items():
         if hmac.compare_digest(candidate, secret):
             matched = info
     if matched is None:
-        raise AppError('UNAUTHENTICATED', 'Invalid Bearer token')
+        raise AppError('UNAUTHENTICATED', 'Bearer token không hợp lệ')
     return matched
 
 
 def require_roles(token: TokenInfo, allowed_roles: frozenset[str]) -> None:
     if token.role not in allowed_roles:
-        raise AppError('FORBIDDEN', 'Token role is not permitted for this endpoint')
+        raise AppError('FORBIDDEN', 'Vai trò của token không được phép truy cập endpoint này')
 
 
 def require_home_access(token: TokenInfo, home_id: str) -> None:
     if not token.can_access_home(home_id):
-        raise AppError('FORBIDDEN', f'No access to home {home_id}')
+        raise AppError('FORBIDDEN', f'Không có quyền truy cập dữ liệu của hộ {home_id}')
 
 
 def resolve_allowed_homes(token: TokenInfo, requested_home_id: str | None) -> list[str] | None:
@@ -42,5 +42,5 @@ def resolve_allowed_homes(token: TokenInfo, requested_home_id: str | None) -> li
     if '*' in token.homes:
         return None
     if not token.homes:
-        raise AppError('FORBIDDEN', 'Token has no home scopes assigned')
+        raise AppError('FORBIDDEN', 'Token chưa được gán quyền truy cập hộ gia đình nào')
     return sorted(token.homes)

@@ -98,7 +98,7 @@ def create_label(
     with db.transaction() as conn:
         home = conn.execute('SELECT 1 FROM homes WHERE home_id = ?', (payload.home_id,)).fetchone()
         if home is None:
-            raise AppError('NOT_FOUND', f'Home {payload.home_id} not found')
+            raise AppError('NOT_FOUND', f'Không tìm thấy hộ gia đình {payload.home_id}')
 
         def _insert() -> dict[str, Any]:
             label_id = make_id('L')
@@ -152,17 +152,17 @@ def patch_label(
     with db.transaction() as conn:
         row = conn.execute('SELECT * FROM label_sessions WHERE label_id = ?', (label_id,)).fetchone()
         if row is None:
-            raise AppError('NOT_FOUND', f'Label {label_id} not found')
+            raise AppError('NOT_FOUND', f'Không tìm thấy phiên nhãn {label_id}')
         require_home_access(token, row['home_id'])
 
         current_rev: int = int(row['revision'])
         if patch.revision != current_rev:
-            raise AppError('CONFLICT', 'Label revision has changed')
+            raise AppError('CONFLICT', 'Revision của phiên nhãn đã thay đổi, vui lòng tải lại bản mới nhất')
 
         current_state: str = row['state']
         next_state = patch.state if 'state' in fields and patch.state is not None else current_state
         if next_state not in _ALLOWED_TRANSITIONS[current_state]:
-            raise AppError('CONFLICT', f'Invalid label state transition: {current_state} -> {next_state}')
+            raise AppError('CONFLICT', f'Không thể chuyển trạng thái phiên nhãn từ {current_state} sang {next_state}')
 
         next_source = patch.source_label if 'source_label' in fields else row['source_label']
         next_start = normalize_utc(patch.start_at) if 'start_at' in fields and patch.start_at is not None else row['start_at']
@@ -180,11 +180,11 @@ def patch_label(
         next_quality = patch.label_quality if 'label_quality' in fields else row['label_quality']
 
         if next_state == 'active' and next_end is not None:
-            raise AppError('VALIDATION_ERROR', 'active label must have end_at=null')
+            raise AppError('VALIDATION_ERROR', 'Phiên nhãn ở trạng thái active phải có end_at là null')
         if next_state == 'completed' and (next_end is None or parse_utc(next_end) <= parse_utc(next_start)):
-            raise AppError('VALIDATION_ERROR', 'completed label requires end_at > start_at')
+            raise AppError('VALIDATION_ERROR', 'Phiên nhãn đã hoàn thành (completed) phải có end_at lớn hơn start_at')
         if next_state == 'cancelled' and next_end is not None and parse_utc(next_end) <= parse_utc(next_start):
-            raise AppError('VALIDATION_ERROR', 'cancelled label end_at must follow start_at')
+            raise AppError('VALIDATION_ERROR', 'Phiên nhãn đã hủy (cancelled) có end_at phải lớn hơn start_at')
 
         now = now_utc_iso()
         history: list[dict[str, Any]] = json.loads(row['history_json'])
@@ -215,7 +215,7 @@ def patch_label(
             ),
         )
         if cur.rowcount != 1:
-            raise AppError('CONFLICT', 'Label revision has changed')
+            raise AppError('CONFLICT', 'Revision của phiên nhãn đã thay đổi, vui lòng tải lại bản mới nhất')
 
         sync_event_labels_for_room(conn, row['home_id'], row['room_id'])
         updated = conn.execute('SELECT * FROM label_sessions WHERE label_id = ?', (label_id,)).fetchone()

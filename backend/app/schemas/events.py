@@ -57,7 +57,7 @@ class EventCreateIn(StrictModel):
     @model_validator(mode='after')
     def _check_times(self) -> EventCreateIn:
         if parse_utc(self.detected_at) < parse_utc(self.start_at):
-            raise ValueError('detected_at must not precede start_at')
+            raise ValueError('detected_at không được sớm hơn start_at')
         return self
 
 
@@ -69,7 +69,7 @@ class EventPatchIn(StrictModel):
     @model_validator(mode='after')
     def _check_status_end(self) -> EventPatchIn:
         if (self.status == 'ongoing') != (self.end_at is None):
-            raise ValueError('ongoing requires end_at=null and closed requires end_at')
+            raise ValueError('Sự kiện ongoing phải có end_at=null và closed phải có end_at')
         return self
 
 
@@ -99,16 +99,16 @@ class PredictionCreateIn(StrictModel):
     @model_validator(mode='after')
     def _check_method_rules(self) -> PredictionCreateIn:
         if parse_utc(self.features.as_of) != parse_utc(self.as_of):
-            raise ValueError('features.as_of must match prediction as_of')
+            raise ValueError('features.as_of phải khớp với as_of của dự đoán')
         if 'explanation' in self.model_fields_set and self.explanation is None:
-            raise ValueError('explanation cannot be null')
+            raise ValueError('Trường explanation không được phép là null')
         if self.method == 'llm':
             if self.review_of_prediction_id is None or self.confidence is not None:
-                raise ValueError('llm prediction requires review_of_prediction_id and confidence=null')
+                raise ValueError('Dự đoán llm bắt buộc có review_of_prediction_id và confidence=null')
             if self.explanation is None or 'follow_up_question' not in self.model_fields_set:
-                raise ValueError('llm prediction requires explanation and follow_up_question')
+                raise ValueError('Dự đoán llm bắt buộc có explanation và follow_up_question')
         elif self.review_of_prediction_id is not None:
-            raise ValueError('non-llm prediction must have review_of_prediction_id=null')
+            raise ValueError('Dự đoán không phải llm phải có review_of_prediction_id=null')
         return self
 
     @model_serializer(mode='wrap')
@@ -140,9 +140,9 @@ class _EventBase(EventCreateIn):
     @model_validator(mode='after')
     def _check_event_end(self) -> _EventBase:
         if (self.status == 'ongoing') != (self.end_at is None):
-            raise ValueError('ongoing requires end_at=null and closed requires end_at')
+            raise ValueError('Sự kiện ongoing phải có end_at=null và closed phải có end_at')
         if self.end_at is not None and parse_utc(self.end_at) < parse_utc(self.detected_at):
-            raise ValueError('closed event requires end_at >= detected_at')
+            raise ValueError('Sự kiện closed phải có end_at >= detected_at')
         return self
 
 
@@ -173,9 +173,9 @@ class LlmReviewRequest(StrictModel):
     @model_validator(mode='after')
     def _check_optional_context(self) -> LlmReviewRequest:
         if parse_utc(self.features.as_of) != parse_utc(self.as_of):
-            raise ValueError('features.as_of must match review as_of')
+            raise ValueError('features.as_of phải khớp với as_of của yêu cầu rà soát')
         if 'context' in self.model_fields_set and self.context is None:
-            raise ValueError('context must be an object when provided')
+            raise ValueError('Trường context phải là một object JSON khi được gửi')
         return self
 
     @model_serializer(mode='wrap')
@@ -215,5 +215,5 @@ class WeeklyReportOut(StrictModel):
     @model_validator(mode='after')
     def _check_week_bounds(self) -> WeeklyReportOut:
         if date.fromisoformat(self.week_end) <= date.fromisoformat(self.week_start):
-            raise ValueError('week_end must follow week_start')
+            raise ValueError('week_end phải lớn hơn week_start')
         return self

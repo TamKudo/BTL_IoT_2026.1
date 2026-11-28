@@ -19,7 +19,7 @@ def validate_idempotency_key(key: str | None) -> str | None:
     if not stripped or len(stripped) > MAX_IDEMPOTENCY_KEY_LEN:
         raise AppError(
             'VALIDATION_ERROR',
-            f'Idempotency-Key must be 1..{MAX_IDEMPOTENCY_KEY_LEN} non-whitespace characters',
+            f'Header Idempotency-Key phải dài 1..{MAX_IDEMPOTENCY_KEY_LEN} ký tự không rỗng',
         )
     return stripped
 
@@ -51,7 +51,7 @@ def run_idempotent(
 
     if existing is not None:
         if existing['request_hash'] != req_hash:
-            raise AppError('CONFLICT', 'Idempotency-Key was already used with a different payload')
+            raise AppError('CONFLICT', 'Khóa Idempotency-Key đã được dùng trước đó với nội dung payload khác')
         return json.loads(existing['response_body_json']), True
 
     response_dict = create_fn()

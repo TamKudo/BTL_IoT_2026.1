@@ -55,24 +55,24 @@ class TelemetryPayload(StrictModel):
     @model_validator(mode='after')
     def _check_contract_rules(self) -> TelemetryPayload:
         if self.time_synced and self.timestamp is None:
-            raise ValueError('timestamp is required when time_synced is true')
+            raise ValueError('Bắt buộc có timestamp khi time_synced là true')
         if not self.time_synced and (self.timestamp is not None or self.scd40_sample_at is not None):
-            raise ValueError('timestamp and scd40_sample_at must be null when time_synced is false')
+            raise ValueError('timestamp và scd40_sample_at phải là null khi time_synced là false')
         pms = (
             self.pm1, self.pm25, self.pm10, self.particles_gt_03, self.particles_gt_05,
             self.particles_gt_10, self.particles_gt_25, self.particles_gt_50, self.particles_gt_100,
         )
         if self.sensor_flags.pms5003 != 'ok' and any(v is not None for v in pms):
-            raise ValueError('PMS5003 fields must be null when pms5003 flag is not ok')
+            raise ValueError('Các trường PMS5003 phải là null khi cờ pms5003 khác ok')
         if self.sensor_flags.sgp41 != 'ok' and (self.voc_raw is not None or self.nox_raw is not None):
-            raise ValueError('SGP41 fields must be null when sgp41 flag is not ok')
+            raise ValueError('Các trường SGP41 phải là null khi cờ sgp41 khác ok')
         scd = (self.co2, self.temperature, self.humidity, self.scd40_sample_at)
         if self.sensor_flags.scd40 != 'ok' and any(v is not None for v in scd):
-            raise ValueError('SCD40 fields must be null when scd40 flag is not ok')
+            raise ValueError('Các trường SCD40 phải là null khi cờ scd40 khác ok')
         if self.sensor_flags.scd40 == 'ok' and self.time_synced and self.scd40_sample_at is None:
-            raise ValueError('scd40_sample_at is required when scd40 is ok and time_synced is true')
+            raise ValueError('Bắt buộc có scd40_sample_at khi scd40 là ok và time_synced là true')
         if self.scd40_sample_at and self.timestamp and parse_utc(self.scd40_sample_at) > parse_utc(self.timestamp):
-            raise ValueError('scd40_sample_at cannot be later than timestamp')
+            raise ValueError('scd40_sample_at không được muộn hơn timestamp')
         return self
 
 

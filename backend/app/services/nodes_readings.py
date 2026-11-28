@@ -87,7 +87,7 @@ def get_node_status(
     with db.read() as conn:
         node = conn.execute('SELECT home_id, room_id, node_id FROM nodes WHERE node_id = ?', (node_id,)).fetchone()
         if node is None:
-            raise AppError('NOT_FOUND', f'Node {node_id} not found')
+            raise AppError('NOT_FOUND', f'Không tìm thấy nút cảm biến {node_id}')
         require_home_access(token, node['home_id'])
         status_row = conn.execute('SELECT * FROM node_status WHERE node_id = ?', (node_id,)).fetchone()
 
@@ -115,7 +115,7 @@ def get_latest_reading(db: Database, token: TokenInfo, node_id: str) -> ReadingO
     with db.read() as conn:
         node = conn.execute('SELECT home_id FROM nodes WHERE node_id = ?', (node_id,)).fetchone()
         if node is None:
-            raise AppError('NOT_FOUND', f'Node {node_id} not found')
+            raise AppError('NOT_FOUND', f'Không tìm thấy nút cảm biến {node_id}')
         require_home_access(token, node['home_id'])
         row = conn.execute(
             'SELECT * FROM sensor_readings WHERE node_id = ? AND time_synced = 1 '
@@ -123,7 +123,7 @@ def get_latest_reading(db: Database, token: TokenInfo, node_id: str) -> ReadingO
             (node_id,),
         ).fetchone()
     if row is None:
-        raise AppError('NO_READING', f'No reading for node {node_id}')
+        raise AppError('NO_READING', f'Nút cảm biến {node_id} chưa có bản ghi hợp lệ nào')
     return _row_to_reading(row)
 
 

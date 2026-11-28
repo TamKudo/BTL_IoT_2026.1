@@ -12,6 +12,12 @@ from dotenv import dotenv_values
 
 VALID_ROLES = frozenset({'user', 'bot', 'service', 'admin'})
 VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
+DEFAULT_CORS_ORIGINS = (
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,7 @@ class Settings:
     mqtt_password: str = ''
     online_timeout_s: int = 30
     llm_timeout_s: float = 10.0
+    cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     api_tokens: Mapping[str, TokenInfo] = field(default_factory=dict)
 
 
@@ -85,6 +92,13 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
     if log_level not in VALID_LOG_LEVELS:
         raise ValueError(f'Invalid LOG_LEVEL: {log_level!r}')
 
+    raw_cors = merged.get('CORS_ORIGINS')
+    cors_origins = (
+        tuple(o.strip() for o in raw_cors.split(',') if o.strip())
+        if raw_cors is not None
+        else DEFAULT_CORS_ORIGINS
+    )
+
     return Settings(
         db_path=merged.get('DB_PATH', 'indoor_v1.db'),
         log_path=merged.get('LOG_PATH', 'logs/backend.log'),
@@ -96,5 +110,6 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         mqtt_password=merged.get('MQTT_PASSWORD', ''),
         online_timeout_s=online_timeout,
         llm_timeout_s=llm_timeout,
+        cors_origins=cors_origins,
         api_tokens=_parse_tokens(merged.get('API_TOKENS_JSON', '')),
     )
