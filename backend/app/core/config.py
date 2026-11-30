@@ -31,19 +31,59 @@ class TokenInfo:
 
 
 @dataclass(frozen=True)
+class TelegramChatTarget:
+    home_id: str
+    room_id: str
+
+
+@dataclass(frozen=True)
 class Settings:
     db_path: str = 'indoor_v1.db'
     log_path: str = 'logs/backend.log'
     log_level: str = 'INFO'
     quarantine_log_path: str = 'logs/quarantine.jsonl'
+    mqtt_enabled: bool = False
     mqtt_host: str = '127.0.0.1'
     mqtt_port: int = 1883
     mqtt_username: str = ''
     mqtt_password: str = ''
+    mqtt_client_id: str = 'btl-iot-backend-v1'
+    mqtt_keepalive_s: int = 60
     online_timeout_s: int = 30
     llm_timeout_s: float = 10.0
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     api_tokens: Mapping[str, TokenInfo] = field(default_factory=dict)
+    telegram_bot_token: str = ''
+    telegram_chat_homes: Mapping[str, TelegramChatTarget] = field(default_factory=dict)
+    backend_api_base_url: str = 'http://127.0.0.1:8000'
+    backend_bot_token: str = ''
+
+
+def _parse_bool(raw: str, name: str) -> bool:
+    norm = raw.strip().lower()
+    if norm in {'1', 'true', 'yes', 'on'}:
+        return True
+    if norm in {'0', 'false', 'no', 'off'}:
+        return False
+    raise ValueError(f'Invalid boolean value for {name}: {raw!r}')
+
+
+def _parse_chat_homes(raw: str) -> dict[str, TelegramChatTarget]:
+    if not raw.strip():
+        return {}
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise TypeError('TELEGRAM_CHAT_HOMES_JSON must be a JSON object')
+    targets: dict[str, TelegramChatTarget] = {}
+    for chat_id, spec in data.items():
+        if not isinstance(chat_id, str) or not chat_id.strip() or not isinstance(spec, dict):
+            raise ValueError('Invalid chat entry in TELEGRAM_CHAT_HOMES_JSON')
+        home_id = spec.get('home_id')
+        room_id = spec.get('room_id')
+        if not isinstance(home_id, str) or not home_id.strip() or not isinstance(room_id, str) or not room_id.strip():
+            raise ValueError(f'Invalid home_id/room_id for Telegram chat {chat_id!r}')
+        targets[chat_id.strip()] = TelegramChatTarget(home_id=home_id.strip(), room_id=room_id.strip())
+    return targets
 
 
 def _parse_tokens(raw: str) -> dict[str, TokenInfo]:
@@ -85,10 +125,20 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
 
     online_timeout = int(merged.get('ONLINE_TIMEOUT_S', '30'))
     llm_timeout = float(merged.get('LLM_TIMEOUT_S', '10'))
+    mqtt_enabled = _parse_bool(merged.get('MQTT_ENABLED', 'false'), 'MQTT_ENABLED')
     mqtt_port = int(merged.get('MQTT_PORT', '1883'))
+    mqtt_keepalive_s = int(merged.get('MQTT_KEEPALIVE_S', '60'))
     log_level = merged.get('LOG_LEVEL', 'INFO').upper()
-    if online_timeout <= 0 or not math.isfinite(llm_timeout) or llm_timeout <= 0 or not 1 <= mqtt_port <= 65535:
-        raise ValueError('Timeout values must be finite positive numbers and MQTT_PORT must be 1..65535')
+    if (
+        online_timeout <= 0
+        or not math.isfinite(llm_timeout)
+        or llm_timeout <= 0
+        or not 1 <= mqtt_port <= 65535
+        or mqtt_keepalive_s < 5
+    ):
+        raise ValueError(
+            'Timeout values must be finite positive numbers, MQTT_PORT 1..65535, MQTT_KEEPALIVE_S >= 5'
+        )
     if log_level not in VALID_LOG_LEVELS:
         raise ValueError(f'Invalid LOG_LEVEL: {log_level!r}')
 
@@ -104,12 +154,19 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         log_path=merged.get('LOG_PATH', 'logs/backend.log'),
         log_level=log_level,
         quarantine_log_path=merged.get('QUARANTINE_LOG_PATH', 'logs/quarantine.jsonl'),
+        mqtt_enabled=mqtt_enabled,
         mqtt_host=merged.get('MQTT_HOST', '127.0.0.1'),
         mqtt_port=mqtt_port,
         mqtt_username=merged.get('MQTT_USERNAME', ''),
         mqtt_password=merged.get('MQTT_PASSWORD', ''),
+        mqtt_client_id=merged.get('MQTT_CLIENT_ID', 'btl-iot-backend-v1').strip() or 'btl-iot-backend-v1',
+        mqtt_keepalive_s=mqtt_keepalive_s,
         online_timeout_s=online_timeout,
         llm_timeout_s=llm_timeout,
         cors_origins=cors_origins,
         api_tokens=_parse_tokens(merged.get('API_TOKENS_JSON', '')),
+        telegram_bot_token=merged.get('TELEGRAM_BOT_TOKEN', '').strip(),
+        telegram_chat_homes=_parse_chat_homes(merged.get('TELEGRAM_CHAT_HOMES_JSON', '')),
+        backend_api_base_url=merged.get('BACKEND_API_BASE_URL', 'http://127.0.0.1:8000').rstrip('/'),
+        backend_bot_token=merged.get('BACKEND_BOT_TOKEN', '').strip(),
     )
