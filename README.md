@@ -6,6 +6,7 @@ Chưa phải hệ thống hoàn chỉnh F1–F8. Không dùng kết quả protot
 ## Tài liệu dự án
 
 - [Mục lục docs](docs/README.md): các tài liệu chung và trạng thái contract.
+- [Hướng dẫn chạy Backend v1 & Mosquitto (M1)](backend/README.md) và [Tài liệu 15 API v1](docs/tai_lieu_api/README.md): cài Mosquitto, bật FastAPI/Bot và mẫu response `GET /api/v1/readings`.
 - [Project context](docs/PROJECT_CONTEXT.md): đề cương, phân công đề xuất và hiện trạng đã đối chiếu code.
 - [Contract v1](docs/Data_API_Contract.md), [phân công thư mục](docs/TEAM_WORKFLOW.md) và [fixture](contracts/README.md) để bắt đầu phát triển song song.
 - [Hướng dẫn phát triển](docs/DEVELOPMENT.md): chạy prototype, API/MQTT hiện có và giới hạn dữ liệu/detector.
