@@ -3,6 +3,7 @@
 > **Phụ trách:** Thuỷ (`backend/`) — FastAPI + SQLite (WAL) + Mosquitto MQTT + Telegram Bot (Long Polling).
 >
 > **Tài liệu API đầy đủ (15/15 endpoint v1):** [docs/tai_lieu_api/README.md](../docs/tai_lieu_api/README.md)
+> **Định dạng Export Dataset cho ML (M1/M3A/M4):** [docs/EXPORT_FORMAT.md](../docs/EXPORT_FORMAT.md)
 > **Kiến trúc & CSDL (8 + 1 bảng):** [BACKEND_ARCHITECTURE.md](../docs/BACKEND_ARCHITECTURE.md) · [DATABASE_SCHEMA.md](../docs/DATABASE_SCHEMA.md)
 
 ---

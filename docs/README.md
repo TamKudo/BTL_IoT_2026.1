@@ -10,7 +10,7 @@ Thư mục tài liệu chung cho đề tài nhận diện sớm nguồn phát th
 3. [Phân công thư mục](TEAM_WORKFLOW.md): ai phụ trách phần nào và cách bàn giao.
 4. [Schema và fixture](../contracts/README.md): dữ liệu mẫu dùng chung cho firmware, backend, ML và frontend/LLM.
 5. [Hướng dẫn phát triển](DEVELOPMENT.md): cách chạy prototype, API/MQTT đang có và giới hạn thực tế.
-6. [Hướng dẫn chạy Backend v1 & Mosquitto](../backend/README.md) và [Tài liệu 15 API v1](tai_lieu_api/README.md): bàn giao M1 (cài broker, khởi động backend/bot, mẫu response `readings`).
+6. [Hướng dẫn chạy Backend v1 & Mosquitto](../backend/README.md), [Tài liệu 15 API v1](tai_lieu_api/README.md) và [Định dạng Export Dataset cho ML](EXPORT_FORMAT.md): bàn giao M1 (cài broker, khởi động backend/bot, mẫu response `readings` và export readings/labels).
 7. [Kế hoạch triển khai](../PLAN.md): phần cứng, kế hoạch 12 tuần và tiêu chí nghiệm thu đề xuất.
 
 ## Contract dữ liệu/API
