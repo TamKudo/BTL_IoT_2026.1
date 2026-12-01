@@ -150,9 +150,11 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
             ('bad_id_chars', {'node_id': 'N 01/bad'}),
             ('non_utc_ts', {'timestamp': '2026-11-26T08:00:00+07:00'}),
             ('scd_after_ts', {'scd40_sample_at': '2026-11-26T01:00:05.000Z'}),
-            ('pms_error_with_val', {'sensor_flags': {'pms5003': 'error', 'sgp41': 'ok', 'scd40': 'ok'}}),
-            ('sgp_warm_with_val', {'sensor_flags': {'pms5003': 'ok', 'sgp41': 'warming_up', 'scd40': 'ok'}}),
-            ('scd_stale_with_val', {'sensor_flags': {'pms5003': 'ok', 'sgp41': 'ok', 'scd40': 'stale'}}),
+            ('sds_error_with_val', {'sensor_flags': {'sds011': 'error', 'sgp41': 'ok', 'scd40': 'ok'}}),
+            ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'warming_up', 'scd40': 'ok'}}),
+            ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'stale'}}),
+            ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}}),
+            ('legacy_pm1_field', {'pm1': 8}),
             ('unsynced_with_ts', {'time_synced': False}),
         ]
         for label, patch in bad_telemetry_mutations:

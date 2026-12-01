@@ -164,7 +164,7 @@ class TestIngestAndNodesReadingsServices(unittest.TestCase):
         ingest_telemetry(self.db, self.settings, p0, received_at='2026-11-26T01:00:03.000Z')
         st = get_node_status(self.db, self.settings, self.tok_h01, 'N01', now=parse_utc('2026-11-26T01:00:04.000Z'))
         self.assertEqual(st.missing_packets, 1)
-        self.assertEqual(st.sensor_flags.pms5003, 'ok')
+        self.assertEqual(st.sensor_flags.sds011, 'ok')
 
         # Late seq=1 arrives -> missing drops to 0.
         p1 = copy.deepcopy(base)
