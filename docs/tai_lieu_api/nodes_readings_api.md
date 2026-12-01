@@ -56,7 +56,7 @@
     "last_seen_at": "2026-11-26T01:00:00.120Z",
     "missing_packets": 0,
     "sensor_flags": {
-      "pms5003": "ok",
+      "sds011": "ok",
       "sgp41": "ok",
       "scd40": "ok"
     }
@@ -87,15 +87,8 @@
     "seq": 120,
     "uptime_ms": 120000,
     "timestamp": "2026-11-26T01:00:00.000Z",
-    "pm1": 8,
     "pm25": 12,
     "pm10": 18,
-    "particles_gt_03": 1100,
-    "particles_gt_05": 340,
-    "particles_gt_10": 90,
-    "particles_gt_25": 12,
-    "particles_gt_50": 2,
-    "particles_gt_100": 0,
     "voc_raw": 25000,
     "nox_raw": 14000,
     "co2": 650,
@@ -103,7 +96,7 @@
     "humidity": 62.1,
     "scd40_sample_at": "2026-11-26T00:59:57.000Z",
     "time_synced": true,
-    "sensor_flags": {"pms5003": "ok", "sgp41": "ok", "scd40": "ok"},
+    "sensor_flags": {"sds011": "ok", "sgp41": "ok", "scd40": "ok"},
     "received_at": "2026-11-26T01:00:00.120Z"
   }
   ```
