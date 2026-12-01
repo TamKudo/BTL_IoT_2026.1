@@ -1,6 +1,6 @@
 # IoT nhận diện nguồn phát thải trong nhà
 
-Bản khởi đầu theo đề cương Nhóm 10, dùng ESP32 DevKit + PMS5003 + SGP41 + SCD40.
+Bản khởi đầu theo đề cương Nhóm 10. Cấu hình phần cứng nhóm đã chọn là ESP32 DevKit + Nova SDS011 + SGP41 + SCD40. SDS011 thay PMS5003 do nhóm không mua được linh kiện. Hai kênh bụi sẽ thu là PM2.5 và PM10.
 Chưa phải hệ thống hoàn chỉnh F1–F8. Không dùng kết quả prototype làm cảnh báo sức khỏe.
 
 ## Tài liệu dự án
@@ -49,6 +49,8 @@ API hiện chỉ lắng nghe localhost; chưa có xác thực cho triển khai m
 
 ## Firmware
 
+Các lệnh và sơ đồ dưới đây dành cho prototype PMS5003 hiện có trong `firmware/`. Firmware cần parser SDS011 trước khi chạy với cấu hình phần cứng mới. Xem [kế hoạch phần cứng](PLAN.md#3-hardware-cần-chuẩn-bị) để biết cách nối SDS011 dự kiến.
+
 Cài extension VS Code `platformio.platformio-ide`, mở thư mục `firmware`.
 Sao chép `src/config.example.h` thành `src/config.h`, sửa Wi-Fi, IP broker, mã nhà/nút/phòng.
 Board mặc định là ESP32 DevKit thường (`esp32dev`); ESP32-S3/C3 phải đổi board và GPIO.
@@ -95,7 +97,7 @@ bản này chưa phục hồi detector từ DB.
 
 ## Phần đã có và phần tiếp theo
 
-- F1: firmware đọc ba cảm biến, JSON 1 Hz, NTP và cờ chất lượng; chưa build/hardware QA.
+- F1: prototype đọc PMS5003, SGP41 và SCD40, phát JSON 1 Hz với NTP và cờ chất lượng. Cần thêm hỗ trợ SDS011 và kiểm thử trên phần cứng.
 - F2: MQTT ingest + SQLite có chỉ mục thời gian, truy vấn, chống trùng. Chưa TimescaleDB,
   xác thực, lưu đệm offline hay giám sát mất gói.
 - F3: API lưu khoảng nhãn và ngữ cảnh; chưa tích hợp Telegram.
@@ -107,7 +109,7 @@ bản này chưa phục hồi detector từ DB.
 - F6/F7/F8: chưa có LLM, báo cáo thống kê môi trường tuần hay dashboard/giám sát cảm biến.
 - Chưa có đánh giá 30/60/120 giây, macro-F1, leave-one-home-out hoặc ablation.
 
-Bước tiếp theo: xác nhận board và wiring, build firmware, chạy thu thử liên tục,
+Bước tiếp theo: xác nhận board và sơ đồ nối dây SDS011, cập nhật và build firmware, chạy thu thử liên tục,
 rồi hoàn thiện Telegram, trích đặc trưng và huấn luyện trên nhãn sự kiện thực.
 Chia tập theo toàn sự kiện và theo nhà để tránh rò rỉ giữa train/test.
 

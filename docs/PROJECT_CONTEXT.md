@@ -8,6 +8,7 @@
 - **Tên đề tài:** Hệ thống IoT nhận diện sớm nguồn phát thải trong nhà ở hộ gia đình Việt Nam bằng mạng cảm biến đa phương thức.
 - **Tên tiếng Anh:** Early identification of indoor emission sources in Vietnamese households using a multi-sensor IoT network.
 - **Quy mô:** Nhóm 4 thành viên, kế hoạch 12 tuần, triển khai 2–3 nút cảm biến và thu dữ liệu tại ít nhất 3 hộ gia đình.
+- **Cảm biến bụi đã chọn:** Nhóm chuyển từ PMS5003 sang Nova SDS011 vì không mua được PMS5003. Firmware prototype trong repository vẫn dùng parser PMS5003. Hỗ trợ SDS011 cần được tích hợp và kiểm thử trên board.
 - **Trạng thái hiện tại:** Đã có đề cương, phương án phân công và prototype firmware ESP32 + HTTP/MQTT ingest + SQLite + API nhãn + detector PM2.5 + dữ liệu mô phỏng. Kiểm thử backend đã chạy trên máy phát triển, còn build firmware, phần cứng, MQTT end-to-end và dataset thực cần xác minh. Draft v1 và fixture chung sẵn sàng cho việc phát triển các module tiếp theo.
 
 ### Bài toán
@@ -61,7 +62,7 @@ flowchart TD
 ### Phần cứng
 
 - ESP32 làm bộ điều khiển nút cảm biến.
-- PMS5003: PM1, PM2.5, PM10 và số đếm hạt theo kích thước.
+- Nova SDS011: PM2.5 và PM10 qua UART, đơn vị µg/m³. PM1 và số đếm hạt theo kích thước nằm ngoài các kênh đo của SDS011.
 - SGP41: tín hiệu thô VOC và NOx; không diễn giải giá trị raw là nồng độ ppm/ppb.
 - SCD40: CO₂, nhiệt độ và độ ẩm.
 - Chu kỳ truyền gói dự kiến 1 giây; cần tuân theo chu kỳ tạo mẫu thật của từng cảm biến và ghi nhận thời điểm mẫu.
@@ -106,6 +107,7 @@ Không triển khai tuần tự theo kiểu IoT xong mới làm backend, backend
 
 ## 7. Yêu cầu đánh giá Machine Learning
 
+- Dùng PM2.5 và PM10 cho nhóm đặc trưng bụi. Khi dữ liệu còn các cột `pm1` hoặc `particles_gt_*`, các giá trị đó là `null` với mẫu SDS011.
 - Baseline rule-based trước, sau đó Random Forest và/hoặc XGBoost để so sánh.
 - Đánh giá khả năng nhận diện sớm tại 30, 60 và 120 giây kể từ thời điểm bắt đầu sự kiện.
 - Macro-F1 và confusion matrix; chia tập theo sự kiện, không chia ngẫu nhiên theo từng dòng cảm biến.
@@ -126,6 +128,8 @@ Draft [Data API Contract v1](Data_API_Contract.md) quy định:
 - Checklist kiểm thử tích hợp giữa các module.
 
 Các module dùng [fixture và schema chung](../contracts/README.md) để phát triển song song. Firmware và backend cần chuyển topic, schema và mã nhãn theo mục chuyển đổi trong contract. [Phân công thư mục](TEAM_WORKFLOW.md) xác định người phụ trách từng giao diện.
+
+Draft v1 và fixture hiện mô tả payload dùng PMS5003, gồm `sensor_flags.pms5003`. Khi tích hợp SDS011, firmware và backend cần thống nhất cờ chất lượng và cách tương thích với schema, API, fixture và pipeline ML.
 
 ## 9. Ràng buộc và an toàn
 

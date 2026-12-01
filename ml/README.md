@@ -4,6 +4,8 @@ Thành phụ trách phát hiện sự kiện, trích đặc trưng, phân loại
 
 Giữ pipeline tính đặc trưng dùng chung cho huấn luyện và suy luận. Tách dữ liệu theo sự kiện/hộ và đánh giá sớm từ thời điểm bắt đầu theo nhãn. Mốc vận hành realtime tính từ `detected_at`. Xem [contract](../docs/Data_API_Contract.md).
 
+Nhóm đã chọn Nova SDS011 cho hai kênh PM2.5 và PM10. Xây dựng đặc trưng bụi từ hai kênh này. Với readings từ SDS011, `pm1` và `particles_gt_*` là `null` nếu các trường đó còn xuất hiện trong dữ liệu. Fixture chung và bộ replay giả lập hiện dùng cờ cảm biến PMS5003 của [contract v1](../contracts/README.md).
+
 ## ML-01 · Đọc và làm sạch readings
 
 Chạy từ thư mục gốc bằng Python 3.11 trở lên, chỉ dùng thư viện chuẩn:
