@@ -33,11 +33,11 @@
     "sensorFlags": {
       "type": "object",
       "properties": {
-        "pms5003": {"enum":["ok","warming_up","stale","error"]},
+        "sds011": {"enum":["ok","warming_up","stale","error"]},
         "sgp41": {"enum":["ok","warming_up","stale","error"]},
         "scd40": {"enum":["ok","warming_up","stale","error"]}
       },
-      "required": ["pms5003","sgp41","scd40"],
+      "required": ["sds011","sgp41","scd40"],
       "additionalProperties": false
     },
     "telemetry": {
@@ -51,15 +51,8 @@
         "seq": {"type":"integer","minimum":0},
         "uptime_ms": {"type":"integer","minimum":0},
         "timestamp": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
-        "pm1": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
-        "particles_gt_03": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_05": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_10": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_25": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_50": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_100": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
@@ -78,15 +71,8 @@
         "seq",
         "uptime_ms",
         "timestamp",
-        "pm1",
         "pm25",
         "pm10",
-        "particles_gt_03",
-        "particles_gt_05",
-        "particles_gt_10",
-        "particles_gt_25",
-        "particles_gt_50",
-        "particles_gt_100",
         "voc_raw",
         "nox_raw",
         "co2",
@@ -104,18 +90,11 @@
           "else": {"properties":{"timestamp":{"type":"null"},"scd40_sample_at":{"type":"null"}}}
         },
         {
-          "if": {"properties":{"sensor_flags":{"properties":{"pms5003":{"const":"ok"}}}}},
+          "if": {"properties":{"sensor_flags":{"properties":{"sds011":{"const":"ok"}}}}},
           "else": {
             "properties": {
-              "pm1": {"type":"null"},
               "pm25": {"type":"null"},
-              "pm10": {"type":"null"},
-              "particles_gt_03": {"type":"null"},
-              "particles_gt_05": {"type":"null"},
-              "particles_gt_10": {"type":"null"},
-              "particles_gt_25": {"type":"null"},
-              "particles_gt_50": {"type":"null"},
-              "particles_gt_100": {"type":"null"}
+              "pm10": {"type":"null"}
             }
           }
         },
@@ -153,15 +132,8 @@
         "seq": {"type":"integer","minimum":0},
         "uptime_ms": {"type":"integer","minimum":0},
         "timestamp": {"anyOf":[{"$ref":"#/$defs/timestamp"},{"type":"null"}]},
-        "pm1": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
-        "particles_gt_03": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_05": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_10": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_25": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_50": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "particles_gt_100": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
@@ -181,15 +153,8 @@
         "seq",
         "uptime_ms",
         "timestamp",
-        "pm1",
         "pm25",
         "pm10",
-        "particles_gt_03",
-        "particles_gt_05",
-        "particles_gt_10",
-        "particles_gt_25",
-        "particles_gt_50",
-        "particles_gt_100",
         "voc_raw",
         "nox_raw",
         "co2",
@@ -208,18 +173,11 @@
           "else": {"properties":{"timestamp":{"type":"null"},"scd40_sample_at":{"type":"null"}}}
         },
         {
-          "if": {"properties":{"sensor_flags":{"properties":{"pms5003":{"const":"ok"}}}}},
+          "if": {"properties":{"sensor_flags":{"properties":{"sds011":{"const":"ok"}}}}},
           "else": {
             "properties": {
-              "pm1": {"type":"null"},
               "pm25": {"type":"null"},
-              "pm10": {"type":"null"},
-              "particles_gt_03": {"type":"null"},
-              "particles_gt_05": {"type":"null"},
-              "particles_gt_10": {"type":"null"},
-              "particles_gt_25": {"type":"null"},
-              "particles_gt_50": {"type":"null"},
-              "particles_gt_100": {"type":"null"}
+              "pm10": {"type":"null"}
             }
           }
         },
