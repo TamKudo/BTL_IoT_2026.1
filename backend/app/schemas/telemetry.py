@@ -20,7 +20,7 @@ SensorFlag = Literal['ok', 'warming_up', 'stale', 'error']
 
 
 class SensorFlags(StrictModel):
-    pms5003: SensorFlag
+    sds011: SensorFlag
     sgp41: SensorFlag
     scd40: SensorFlag
 
@@ -34,15 +34,8 @@ class TelemetryPayload(StrictModel):
     seq: NonNegInt
     uptime_ms: NonNegInt
     timestamp: UtcTimestamp | None
-    pm1: NonNegNum | None
     pm25: NonNegNum | None
     pm10: NonNegNum | None
-    particles_gt_03: NonNegInt | None
-    particles_gt_05: NonNegInt | None
-    particles_gt_10: NonNegInt | None
-    particles_gt_25: NonNegInt | None
-    particles_gt_50: NonNegInt | None
-    particles_gt_100: NonNegInt | None
     voc_raw: NonNegInt | None
     nox_raw: NonNegInt | None
     co2: NonNegNum | None
@@ -58,12 +51,8 @@ class TelemetryPayload(StrictModel):
             raise ValueError('Bắt buộc có timestamp khi time_synced là true')
         if not self.time_synced and (self.timestamp is not None or self.scd40_sample_at is not None):
             raise ValueError('timestamp và scd40_sample_at phải là null khi time_synced là false')
-        pms = (
-            self.pm1, self.pm25, self.pm10, self.particles_gt_03, self.particles_gt_05,
-            self.particles_gt_10, self.particles_gt_25, self.particles_gt_50, self.particles_gt_100,
-        )
-        if self.sensor_flags.pms5003 != 'ok' and any(v is not None for v in pms):
-            raise ValueError('Các trường PMS5003 phải là null khi cờ pms5003 khác ok')
+        if self.sensor_flags.sds011 != 'ok' and (self.pm25 is not None or self.pm10 is not None):
+            raise ValueError('Các trường bụi SDS011 phải là null khi cờ sds011 khác ok')
         if self.sensor_flags.sgp41 != 'ok' and (self.voc_raw is not None or self.nox_raw is not None):
             raise ValueError('Các trường SGP41 phải là null khi cờ sgp41 khác ok')
         scd = (self.co2, self.temperature, self.humidity, self.scd40_sample_at)

@@ -6,7 +6,7 @@ File này định nghĩa các nguyên tắc bắt buộc khi AI agent hỗ trợ
 
 ## 1. Bối cảnh dự án & Tài liệu nguồn (ĐỌC TRƯỚC KHI CODE)
 
-- **Phạm vi thực tế:** Đồ án môn học (còn 2–3 tuần), demo với **1 nút ESP32** (PMS5003 + SGP41 + SCD40) chạy trên 1 laptop Windows: **Python 3.12 + FastAPI + SQLite (WAL) + Mosquitto MQTT + Telegram Bot (Long Polling)**.
+- **Phạm vi thực tế:** Đồ án môn học (còn 2–3 tuần), demo với **1 nút ESP32** (Nova SDS011 + SGP41 + SCD40) chạy trên 1 laptop Windows: **Python 3.12 + FastAPI + SQLite (WAL) + Mosquitto MQTT + Telegram Bot (Long Polling)**.
 - **Luôn đọc kỹ tài liệu gốc trước khi thiết kế hoặc viết code**, không tự suy đoán tên trường, mã lỗi hay quy tắc nghiệp vụ:
   - [docs/Data_API_Contract.md](docs/Data_API_Contract.md) & [contracts/v1.schema.json](contracts/v1.schema.json): nguồn chân lý về API, MQTT, mã lỗi và schema JSON v1.
   - [contracts/fixtures/](contracts/README.md): dữ liệu mẫu chuẩn dùng chung cho cả 4 thành viên.

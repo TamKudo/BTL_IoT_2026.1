@@ -12,9 +12,7 @@ import re
 
 DEFAULT_INPUT = Path(__file__).resolve().parents[1] / 'contracts/fixtures/telemetry.json'
 MEASUREMENT_FIELDS = (
-    'pm1', 'pm25', 'pm10',
-    'particles_gt_03', 'particles_gt_05', 'particles_gt_10',
-    'particles_gt_25', 'particles_gt_50', 'particles_gt_100',
+    'pm25', 'pm10',
     'voc_raw', 'nox_raw', 'co2', 'temperature', 'humidity',
 )
 UTC_TIMESTAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{3})?Z')

@@ -107,7 +107,7 @@ Không triển khai tuần tự theo kiểu IoT xong mới làm backend, backend
 
 ## 7. Yêu cầu đánh giá Machine Learning
 
-- Dùng PM2.5 và PM10 cho nhóm đặc trưng bụi. Khi dữ liệu còn các cột `pm1` hoặc `particles_gt_*`, các giá trị đó là `null` với mẫu SDS011.
+- Dùng PM2.5 và PM10 từ Nova SDS011 cho nhóm đặc trưng bụi (`pm1` và `particles_gt_*` đã được loại khỏi schema v1).
 - Baseline rule-based trước, sau đó Random Forest và/hoặc XGBoost để so sánh.
 - Đánh giá khả năng nhận diện sớm tại 30, 60 và 120 giây kể từ thời điểm bắt đầu sự kiện.
 - Macro-F1 và confusion matrix; chia tập theo sự kiện, không chia ngẫu nhiên theo từng dòng cảm biến.
@@ -129,7 +129,7 @@ Draft [Data API Contract v1](Data_API_Contract.md) quy định:
 
 Các module dùng [fixture và schema chung](../contracts/README.md) để phát triển song song. Firmware và backend cần chuyển topic, schema và mã nhãn theo mục chuyển đổi trong contract. [Phân công thư mục](TEAM_WORKFLOW.md) xác định người phụ trách từng giao diện.
 
-Draft v1 và fixture hiện mô tả payload dùng PMS5003, gồm `sensor_flags.pms5003`. Khi tích hợp SDS011, firmware và backend cần thống nhất cờ chất lượng và cách tương thích với schema, API, fixture và pipeline ML.
+Contract v1, schema JSON, fixture, backend và pipeline ML đã thống nhất chuyển sang Nova SDS011: dùng `sensor_flags.sds011` và chỉ giữ hai kênh bụi `pm25`, `pm10` (loại bỏ `pm1` và 6 kênh `particles_gt_*`).
 
 ## 9. Ràng buộc và an toàn
 

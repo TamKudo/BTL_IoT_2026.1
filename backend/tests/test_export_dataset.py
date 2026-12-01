@@ -125,7 +125,7 @@ class TestExportDataset(unittest.TestCase):
         # Check manifest quality stats, revisions, SHA-256 checksums, and anonymization.
         self.assertEqual(manifest['readings_quality']['exported_synced_count'], 3)
         self.assertEqual(manifest['readings_quality']['excluded_unsynced_count'], 1)
-        self.assertEqual(manifest['readings_quality']['sensor_ok_counts'], {'pms5003': 2, 'sgp41': 2, 'scd40': 2})
+        self.assertEqual(manifest['readings_quality']['sensor_ok_counts'], {'sds011': 2, 'sgp41': 2, 'scd40': 2})
         lq = manifest['labels_quality']
         self.assertEqual(lq['confirmed_count'], 1)
         self.assertEqual(lq['uncertain_count'], 1)
