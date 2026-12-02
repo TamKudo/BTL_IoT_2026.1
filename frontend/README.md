@@ -3,3 +3,50 @@
 Phúc phụ trách dashboard. Dùng [fixture API](../contracts/fixtures/rest_api.json) và response chi tiết trong [fixture event](../contracts/fixtures/event_flow.json) để làm lịch sử, trạng thái node, dự đoán và báo cáo tuần. Hiển thị giá trị `null` là chưa có dữ liệu và đổi UTC sang giờ Việt Nam khi hiển thị.
 
 MVP lấy dữ liệu bằng polling từ `/api/v1`. Chi tiết endpoint, lọc, phân trang và trạng thái lỗi nằm trong [contract](../docs/Data_API_Contract.md).
+
+## Chạy thử
+
+Cần Node.js 20.19+ hoặc 22.12+ (bản LTS). Chạy trong thư mục `frontend/`:
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Mở `http://localhost:5173`. Muốn đọc backend thật thì chạy backend theo [backend/README.md](../backend/README.md) (`seed_fixtures` rồi `uvicorn`), giữ `VITE_USE_MOCK=false` và `VITE_API_TOKEN=dev-home-h01` trong `.env.local`. Để trống token hoặc đặt `VITE_USE_MOCK=true` thì dashboard đọc fixture trong `contracts/`, không cần backend.
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Địa chỉ backend |
+| `VITE_API_TOKEN` | trống | Token hộ demo; trống thì dùng mock |
+| `VITE_HOME_ID` | `H01` | Hộ hiển thị |
+| `VITE_USE_MOCK` | `false` | `true` để dùng fixture |
+| `VITE_POLL_MS` | `5000` | Chu kỳ polling, dùng từ D2 |
+
+`.env.local` đã được Git bỏ qua; không commit token.
+
+## Kiểm thử
+
+```powershell
+npm test
+npm run build
+```
+
+## Cấu trúc
+
+| File | Vai trò |
+|---|---|
+| `src/api/client.js` | Gọi REST v1: Bearer token, đọc hết các trang theo `next_cursor`, chuẩn hóa lỗi `{"error": {code, message}}` |
+| `src/api/mock.js` | API giả lập từ fixture, cùng chữ ký và cùng mã lỗi với API thật (`NOT_FOUND`, `NO_REPORT`) |
+| `src/api/errors.js` | `ApiError` và câu thông báo lỗi tiếng Việt |
+| `src/lib/format.js` | `null` → "—", giờ Việt Nam, tên nhãn tiếng Việt, đơn vị, confidence, tuần bắt đầu thứ Hai |
+| `src/App.jsx` | Khung tab; D1 có tab "Kiểm tra kết nối" hiện trạng thái và số đo mới nhất của từng nút |
+
+## Tiến độ
+
+- [x] D1 Khung, lớp gọi API, mock, hàm định dạng
+- [ ] D2 Tổng quan (polling trạng thái và số đo mới nhất)
+- [ ] D3 Lịch sử (biểu đồ, vùng nhãn và sự kiện)
+- [ ] D4 Sự kiện (dự đoán 30/60/120 giây, giải thích LLM, xác nhận)
+- [ ] D5 Báo cáo tuần
