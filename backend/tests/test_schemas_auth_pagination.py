@@ -154,10 +154,7 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
             ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'warming_up', 'scd40': 'ok'}}),
             ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'ok', 'scd40': 'stale'}}),
             ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp40': 'ok', 'scd40': 'ok'}}),
-<<<<<<< HEAD
-=======
             ('legacy_sgp41_flag', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}}),
->>>>>>> origin/thuynd/sgp40-contract
             ('legacy_pm1_field', {'pm1': 8}),
             ('legacy_nox_raw_field', {'nox_raw': 14000}),
             ('unsynced_with_ts', {'time_synced': False}),
