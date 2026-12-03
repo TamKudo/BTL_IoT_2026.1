@@ -77,8 +77,8 @@ python -m backend.scripts.export_dataset `
 ### 4.1. `readings.jsonl` (mỗi dòng 1 object)
 
 ```json
-{"schema_version":"1.0","home_id":"H01","room_id":"R01","node_id":"N01","boot_id":"B001","seq":120,"uptime_ms":120000,"timestamp":"2026-11-26T01:00:00.000Z","pm25":12.0,"pm10":18.0,"voc_raw":25000,"nox_raw":14000,"co2":650.0,"temperature":25.4,"humidity":62.1,"scd40_sample_at":"2026-11-26T00:59:57.000Z","time_synced":true,"sensor_flags":{"sds011":"ok","sgp41":"ok","scd40":"ok"},"received_at":"2026-11-26T01:00:00.120Z"}
-{"schema_version":"1.0","home_id":"H01","room_id":"R01","node_id":"N01","boot_id":"B001","seq":121,"uptime_ms":121000,"timestamp":"2026-11-26T01:00:01.000Z","pm25":null,"pm10":null,"voc_raw":null,"nox_raw":null,"co2":null,"temperature":null,"humidity":null,"scd40_sample_at":null,"time_synced":true,"sensor_flags":{"sds011":"error","sgp41":"warming_up","scd40":"stale"},"received_at":"2026-11-26T01:00:01.120Z"}
+{"schema_version":"1.0","home_id":"H01","room_id":"R01","node_id":"N01","boot_id":"B001","seq":120,"uptime_ms":120000,"timestamp":"2026-11-26T01:00:00.000Z","pm25":12.0,"pm10":18.0,"voc_raw":25000,"co2":650.0,"temperature":25.4,"humidity":62.1,"scd40_sample_at":"2026-11-26T00:59:57.000Z","time_synced":true,"sensor_flags":{"sds011":"ok","sgp40":"ok","scd40":"ok"},"received_at":"2026-11-26T01:00:00.120Z"}
+{"schema_version":"1.0","home_id":"H01","room_id":"R01","node_id":"N01","boot_id":"B001","seq":121,"uptime_ms":121000,"timestamp":"2026-11-26T01:00:01.000Z","pm25":null,"pm10":null,"voc_raw":null,"co2":null,"temperature":null,"humidity":null,"scd40_sample_at":null,"time_synced":true,"sensor_flags":{"sds011":"error","sgp40":"warming_up","scd40":"stale"},"received_at":"2026-11-26T01:00:01.120Z"}
 ```
 
 ### 4.2. `labels.json`
@@ -134,7 +134,7 @@ python -m backend.scripts.export_dataset `
       "min_timestamp": "2026-11-26T01:00:00.000Z",
       "max_timestamp": "2026-11-26T01:00:01.000Z"
     },
-    "sensor_ok_counts": {"sds011": 1, "sgp41": 1, "scd40": 1},
+    "sensor_ok_counts": {"sds011": 1, "sgp40": 1, "scd40": 1},
     "by_node": {
       "N01": {"exported_count": 2, "unsynced_count": 1, "missing_packets_current_boot": 0}
     }

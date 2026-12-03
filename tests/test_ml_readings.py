@@ -34,6 +34,9 @@ class MLReadingsTest(unittest.TestCase):
             self.fixture['reboot'],
         ])
         unavailable = result.by_node['N01'][1]
+        self.assertNotIn('nox_raw', MEASUREMENT_FIELDS)
+        self.assertNotIn('nox_raw', unavailable)
+        self.assertIn('sgp40', unavailable['sensor_flags'])
         self.assertTrue(all(unavailable[name] is None for name in MEASUREMENT_FIELDS))
         self.assertIsNone(unavailable['scd40_sample_at'])
 

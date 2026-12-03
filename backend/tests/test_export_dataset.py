@@ -109,6 +109,8 @@ class TestExportDataset(unittest.TestCase):
             _assert_def(item, 'reading')
             self.assertNotEqual(item['home_id'], 'demo')
             self.assertTrue(item['time_synced'])
+            self.assertNotIn('nox_raw', item)
+            self.assertIn('sgp40', item['sensor_flags'])
         self.assertEqual(
             [r['timestamp'] for r in readings],
             ['2026-11-26T01:00:00.000Z', '2026-11-26T01:00:01.000Z', '2026-11-26T01:00:10.000Z'],
@@ -125,7 +127,7 @@ class TestExportDataset(unittest.TestCase):
         # Check manifest quality stats, revisions, SHA-256 checksums, and anonymization.
         self.assertEqual(manifest['readings_quality']['exported_synced_count'], 3)
         self.assertEqual(manifest['readings_quality']['excluded_unsynced_count'], 1)
-        self.assertEqual(manifest['readings_quality']['sensor_ok_counts'], {'sds011': 2, 'sgp41': 2, 'scd40': 2})
+        self.assertEqual(manifest['readings_quality']['sensor_ok_counts'], {'sds011': 2, 'sgp40': 2, 'scd40': 2})
         lq = manifest['labels_quality']
         self.assertEqual(lq['confirmed_count'], 1)
         self.assertEqual(lq['uncertain_count'], 1)

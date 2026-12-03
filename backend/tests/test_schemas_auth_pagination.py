@@ -150,11 +150,13 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
             ('bad_id_chars', {'node_id': 'N 01/bad'}),
             ('non_utc_ts', {'timestamp': '2026-11-26T08:00:00+07:00'}),
             ('scd_after_ts', {'scd40_sample_at': '2026-11-26T01:00:05.000Z'}),
-            ('sds_error_with_val', {'sensor_flags': {'sds011': 'error', 'sgp41': 'ok', 'scd40': 'ok'}}),
-            ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'warming_up', 'scd40': 'ok'}}),
-            ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'stale'}}),
-            ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}}),
+            ('sds_error_with_val', {'sensor_flags': {'sds011': 'error', 'sgp40': 'ok', 'scd40': 'ok'}}),
+            ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'warming_up', 'scd40': 'ok'}}),
+            ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'ok', 'scd40': 'stale'}}),
+            ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp40': 'ok', 'scd40': 'ok'}}),
+            ('legacy_sgp41_flag', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}}),
             ('legacy_pm1_field', {'pm1': 8}),
+            ('legacy_nox_raw_field', {'nox_raw': 14000}),
             ('unsynced_with_ts', {'time_synced': False}),
         ]
         for label, patch in bad_telemetry_mutations:
@@ -184,6 +186,11 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
         bad_ml_asof['features']['as_of'] = '2026-11-26T01:05:00Z'
         with self.assertRaises(ValidationError):
             PredictionCreateIn.model_validate(bad_ml_asof)
+
+        bad_ml_nox = copy.deepcopy(pred_fx['prediction_create_request'])
+        bad_ml_nox['features']['values']['nox_raw_delta'] = None
+        with self.assertRaises(ValidationError):
+            PredictionCreateIn.model_validate(bad_ml_nox)
 
         bad_review_asof = copy.deepcopy(pred_fx['llm_review_request'])
         bad_review_asof['features']['as_of'] = '2026-11-26T01:05:00Z'
