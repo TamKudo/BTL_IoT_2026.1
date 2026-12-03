@@ -1,10 +1,12 @@
 """Replay two synthetic PM2.5 scenarios as contract v1 JSON Lines."""
 
 import argparse
-from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
 import json
+from collections.abc import Iterator
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
 
+from ml.detector import PM25Detector
 from ml.readings import MEASUREMENT_FIELDS
 
 
@@ -16,7 +18,7 @@ def replay_readings() -> Iterator[dict]:
         ('demo-stable', baseline * 3),
         ('demo-spike', baseline + elevated + baseline),
     )
-    timestamp = datetime(2026, 11, 26, 1, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 11, 26, 1, tzinfo=UTC)
     second = timedelta(seconds=1)
     missing_measurements = dict.fromkeys(MEASUREMENT_FIELDS)
 
@@ -47,9 +49,16 @@ def main() -> None:
                 '36 readings from demo-spike (12 at 5, 12 at 80, 12 at 5). '
                 'Timestamps advance by one simulated second per reading.'),
     )
-    parser.parse_args()
+    parser.add_argument('--detect', action='store_true', help='Print event opens and closes instead of readings')
+    args = parser.parse_args()
+    detector = PM25Detector() if args.detect else None
     for reading in replay_readings():
-        print(json.dumps(reading), flush=True)
+        if detector is None:
+            print(json.dumps(reading), flush=True)
+            continue
+        event = detector.process(reading)
+        if event is not None:
+            print(json.dumps({**asdict(event), 'status': event.status}), flush=True)
 
 
 if __name__ == '__main__':

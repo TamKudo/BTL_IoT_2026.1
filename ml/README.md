@@ -51,3 +51,32 @@ python -m unittest discover -s tests -v
 ```
 
 Fixture là dữ liệu tổng hợp để kiểm thử pipeline, không dùng làm kết quả huấn luyện/đánh giá thực nghiệm.
+
+## ML-02 · Replay và ML-03 · Phát hiện sự kiện PM2.5
+
+Chạy từ thư mục gốc bằng Python 3.11 trở lên:
+
+```powershell
+python -m ml.replay
+python -m ml.replay --detect
+```
+
+Lệnh đầu in 72 readings JSON Lines từ hai chuỗi ML-02. Lệnh có `--detect` in hai dòng của **cùng một sự kiện** trên `demo-spike`, lần lượt là `ongoing` và `closed`. `demo-stable` có 0 sự kiện. Cả hai dòng giữ `start_at=2026-11-26T01:00:48.000Z` và `detected_at=2026-11-26T01:00:50.000Z`. Khi mở, `end_at=null`. Khi đóng, `end_at=2026-11-26T01:01:09.000Z`.
+
+[Detector](detector.py) khởi tạo nền từ mẫu PM2.5 hợp lệ đầu tiên, giữ riêng trạng thái từng `node_id` và cập nhật nền bằng EMA (`α=0.02`) khi chưa có sự kiện hay chuỗi vượt ngưỡng. Ba mẫu PM2.5 hợp lệ liên tiếp thỏa `PM2.5 > nền + 15 µg/m³` mở sự kiện. `start_at` là mẫu đầu tiên của chuỗi, `detected_at` là mẫu thứ ba. Nền đứng yên khi đang theo dõi sự kiện. Mười mẫu hợp lệ liên tiếp thỏa `PM2.5 < nền + 5 µg/m³` đóng sự kiện tại mẫu thứ mười.
+
+Chỉ mẫu có cờ `sds011=ok` và PM2.5 hữu hạn, không âm được tính. Mẫu thiếu PM2.5 hoặc có lỗi cảm biến bỏ qua bước đếm và cập nhật nền. Mọi bản ghi có giờ hợp lệ vẫn cập nhật mốc thời gian của node để mẫu đến muộn hoặc cùng giờ không ảnh hưởng detector. Khi mẫu PM2.5 hợp lệ kế tiếp cách mẫu hợp lệ trước đó hơn 30 giây, detector đóng sự kiện đang mở tại giờ của mẫu hợp lệ trước đó và lấy mẫu mới làm nền. Replay kết thúc khi đã phát hết dữ liệu. Sự kiện đang mở lúc đó giữ `end_at=null`.
+
+### Giao diện bàn giao Backend
+
+Giữ một instance `PM25Detector` cho luồng xử lý và gọi tuần tự `detector.process(reading)` với dict v1 đã xác thực và chống trùng. Với `ReadingOut` từ callback MQTT, dùng `reading.model_dump(mode='json')`. Với fixture, có thể đưa trực tiếp từng bản ghi đã sắp thứ tự từ `load_fixture().by_node`.
+
+- `None` nghĩa là chưa có chuyển trạng thái.
+- `event.status == 'ongoing'` nghĩa là mở sự kiện. `event.create_payload()` tạo body cho `POST /internal/v1/events`.
+- `event.status == 'closed'` nghĩa là đóng sự kiện. `event.patch_payload()` tạo body cho `PATCH /internal/v1/events/{event_id}` với `features=null`. Khi tích hợp, caller giữ `event_id` Backend trả về theo `(node_id, start_at)` để gửi PATCH cho đúng sự kiện.
+
+Detector giữ trạng thái trong bộ nhớ. ML-03 được kiểm tra với dữ liệu giả lập. Các ngưỡng kế thừa prototype và cần dữ liệu pilot để đánh giá. Kiểm thử ML-03 bao gồm mẫu thiếu, mẫu đến muộn, chuỗi ổn định, chuỗi tăng và payload event v1:
+
+```powershell
+python -m unittest discover -s tests -p test_ml_detector.py -v
+```
