@@ -17,6 +17,8 @@
 
 ### 1.2. Sensor reading — bản ghi mỗi giây (F1, F2)
 
+Bảng và ví dụ dưới đây mô tả payload v1 hiện có, dùng PMS5003 và SGP41. Với cấu hình SDS011 và SGP40 đã chọn, xem [quy ước chuyển đổi](#5-chuyển-từ-prototype-hiện-tại).
+
 | Trường | Kiểu | Đơn vị / ý nghĩa |
 |---|---|---|
 | schema_version | string | `1.0` |
@@ -282,6 +284,8 @@ Xem [phân công thư mục và ranh giới bàn giao](TEAM_WORKFLOW.md) và [sc
 ## 5. Chuyển từ prototype hiện tại
 
 - Firmware và MQTT ingest chuyển cùng lượt từ `indoor/...` sang `iot/v1/...` và chuyển status chuỗi sang JSON. Trong lab có thể chạy riêng phiên cũ và phiên v1 bằng topic riêng.
-- Gói cũ dùng `schema=1`, `ts` Unix giây, `ntp_synced`, `scd_age_ms`, `pm1` và mảng sáu số đếm. Firmware v1 (dùng Nova SDS011) chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at`, `sensor_flags.sds011` và chỉ gửi hai kênh bụi `pm25`, `pm10`. Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Kiểm tra mã node duy nhất toàn hệ thống trước khi dùng khóa chống trùng mới.
+- Gói cũ dùng `schema=1`, `ts` Unix giây, `ntp_synced`, `scd_age_ms` và mảng sáu số đếm. Adapter hoặc firmware v1 chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at` và sáu trường `particles_gt_*`. Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Kiểm tra mã node duy nhất toàn hệ thống trước khi dùng khóa chống trùng mới.
+- SGP40 cung cấp `voc_raw` theo ticks. Mẫu SGP40 biểu diễn kênh NOx vắng mặt bằng `nox_raw: null` khi đi qua cấu trúc v1. Snapshot `features_v1` tương ứng giữ `nox_raw_delta: null`. Giữ số đo NOx thật trong dữ liệu lịch sử từ SGP41.
+- Schema v1 hiện yêu cầu `sensor_flags.sgp41`. Firmware và backend cần thống nhất cách biểu diễn cờ chất lượng SGP40 trước khi phát dữ liệu thật. Khi đổi tên khóa hoặc đổi cấu trúc, cập nhật đồng bộ phiên bản giao diện, schema, fixture và các module đọc payload.
 - Backend tạo `/api/v1/...` song song với API demo. Mã nhãn cũ `mosquito_coil`, `crowded`, `outdoor` lần lượt đổi thành `mosquito_incense`, `occupied_room`, `outdoor_inflow`. Khi chuyển nhãn đã có, giữ nguồn gốc và xử lý `room_id` thiếu bằng quy tắc có thể kiểm chứng.
 - [Hướng dẫn prototype](DEVELOPMENT.md) mô tả lệnh và giao diện đang chạy. Mốc tích hợp đầu là một reading v1 đi từ firmware hoặc fixture qua MQTT, lưu đúng một lần và xuất hiện ở `GET /api/v1/readings`.
