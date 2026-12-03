@@ -1,6 +1,6 @@
 # IoT nhận diện nguồn phát thải trong nhà
 
-Bản khởi đầu theo đề cương Nhóm 10. Cấu hình phần cứng nhóm đã chọn là **ESP32 DevKit + Nova SDS011 + SGP40 + SCD40**. SDS011 thu PM2.5 và PM10. SGP40 thay SGP41 để thu VOC raw, và nhóm bỏ kênh NOx khỏi đợt thu mới.
+Bản khởi đầu theo đề cương Nhóm 10. Cấu hình phần cứng nhóm đã chọn là **ESP32 DevKit + Nova SDS011 + SGP40 + SCD40**. SDS011 thu PM2.5 và PM10. SGP40 chỉ thu VOC raw. Contract v1 dùng `voc_raw` và `sensor_flags.sgp40`, đồng thời bỏ kênh NOx.
 Chưa phải hệ thống hoàn chỉnh F1–F8. Không dùng kết quả prototype làm cảnh báo sức khỏe.
 
 ## Tài liệu dự án
@@ -50,7 +50,9 @@ API hiện chỉ lắng nghe localhost; chưa có xác thực cho triển khai m
 
 ## Firmware
 
-Các lệnh và sơ đồ dưới đây dành cho prototype dùng PMS5003 và SGP41 trong `firmware/`. Cấu hình mới cần parser SDS011 và trình điều khiển SGP40. Xem [kế hoạch phần cứng](PLAN.md#3-hardware-cần-chuẩn-bị) để biết cách nối dự kiến.
+Cấu hình mới dùng I²C trên GPIO21 (SDA) và GPIO22 (SCL) cho SGP40 (0x59) và SCD40 (0x62), cùng UART cho SDS011. Xem sơ đồ và nguồn cấp trong [kế hoạch phần cứng](PLAN.md#3-hardware-cần-chuẩn-bị).
+
+Các lệnh dưới đây build và nạp prototype hiện có trong `firmware/`, với driver PMS5003 và SGP41. Cần parser SDS011 và trình điều khiển SGP40 trước khi nạp cho cấu hình mới.
 
 Cài extension VS Code `platformio.platformio-ide`, mở thư mục `firmware`.
 Sao chép `src/config.example.h` thành `src/config.h`, sửa Wi-Fi, IP broker, mã nhà/nút/phòng.
@@ -63,15 +65,9 @@ pio run -t upload
 pio device monitor
 ```
 
-SDA=21, SCL=22 cho SGP41 (0x59) và SCD40 (0x62). PMS5003 TX nối RX16;
-RX nối TX17 nếu cần. Chung GND. Đối chiếu nguồn cấp, mức logic và sơ đồ module
-thực tế trước khi đấu; không suy ra nguồn cấp từ mức GPIO ESP32.
-PMS5003 được giả định đang chạy active mode mặc định.
-
-Firmware kiểm tra CRC I2C và checksum UART, xuất số đo thiếu bằng cách bỏ trường,
-không thay bằng 0. SGP41 conditioning 10 chu kỳ đầu; NOx chưa có trong thời gian này.
+Firmware prototype kiểm tra CRC I2C và checksum UART, xuất số đo thiếu bằng cách bỏ trường.
 SCD40 cập nhật khoảng 5 giây: `scd_age_ms` biểu thị tuổi số đo được lặp trong gói 1 Hz.
-VOC/NOx là raw ticks, không phải ppb hay Gas Index; chưa hiệu chuẩn/hiệu chỉnh liên nút.
+Xem [hướng dẫn prototype](docs/DEVELOPMENT.md#5-telemetry-đang-sử-dụng) khi đọc các payload cũ.
 Khi chưa đồng bộ NTP, ts=null; backend từ chối gói này, hiện chưa có kho quarantine.
 boot_id + seq dùng chống trùng khi QoS 1 giao lại. Firmware chưa có hàng đợi bền vững
 khi mất mạng; cần bổ sung trước đợt thu dữ liệu dài.

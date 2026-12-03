@@ -2,7 +2,7 @@
 
 > **Bối cảnh thực tế đã chốt:**
 > - **Thời gian còn lại:** 2–3 tuần, mục tiêu **demo đồ án môn học** chạy trọn vẹn luồng chính F1–F8.
-> - **Phần cứng:** **1 nút ESP32** (Nova SDS011 + SGP41 + SCD40), chạy cục bộ trên 1 máy tính (laptop).
+> - **Phần cứng:** **1 nút ESP32** (Nova SDS011 + SGP40 + SCD40), chạy cục bộ trên 1 máy tính (laptop).
 > - **Công nghệ gọn nhẹ:** **Python 3.11+ + FastAPI + SQLite (WAL)**, **Mosquitto MQTT**, **Telegram Bot (Long Polling)**.
 > - **Nguyên tắc:** Giữ hệ thống **tối giản, dễ chạy, dễ demo**, nhưng **tuân thủ 100% [Data_API_Contract.md](Data_API_Contract.md) và [v1.schema.json](../contracts/v1.schema.json)** để ghép mượt với Tâm (Firmware), Thành (ML) và Phúc (LLM & Dashboard).
 
@@ -32,7 +32,7 @@ Thay vì tách thành 5–6 dịch vụ rời rạc dễ gây lỗi khóa file S
 
 ```mermaid
 flowchart TD
-    ESP["1 Nút ESP32 (Tâm)\nNova SDS011 + SGP41 + SCD40"] -->|"MQTT QoS 1 (LAN)\niot/v1/H01/N01/telemetry & status"| MQ["1. Mosquitto Broker\n(Cài trên Laptop)"]
+    ESP["1 Nút ESP32 (Tâm)\nNova SDS011 + SGP40 + SCD40"] -->|"MQTT QoS 1 (LAN)\niot/v1/H01/N01/telemetry & status"| MQ["1. Mosquitto Broker\n(Cài trên Laptop)"]
 
     subgraph BackendProc["2. Backend App (1 tiến trình: FastAPI + MQTT Client)"]
         MQTT_IN["MQTT Subscriber\n(paho-mqtt background loop)"]
@@ -90,7 +90,7 @@ erDiagram
 |---|---|---|---|
 | **1** | **`homes`** | `home_id PK`, `name`, `timezone` (`Asia/Ho_Chi_Minh`) | Quản lý hộ ẩn danh (`H01`, ...). |
 | **2** | **`nodes`** | `node_id PK`, `home_id FK`, `room_id`, `is_reference` (`1`) | Gắn nút với hộ và phòng; không cần bảng `rooms` riêng với quy mô 1 nút. |
-| **3** | **`sensor_readings`** | **PK `(node_id, boot_id, seq)`**; `home_id`, `room_id`, `schema_version`, `uptime_ms`, `timestamp` (NULL nếu chưa NTP), `pm25`, `pm10`, `voc_raw`, `nox_raw`, `co2`, `temperature`, `humidity`, `scd40_sample_at`, `time_synced` (`0`/`1`), `sensor_flags_json`, `received_at`, `payload_hash` | **Gộp 3 việc trong 1 bảng:** (1) `PK(node_id, boot_id, seq)` tự chống trùng QoS 1; (2) `payload_hash` phát hiện xung đột payload; (3) gói chưa NTP lưu luôn với `time_synced=0, timestamp=NULL` — API `/readings`, `/latest` và ML chỉ đọc `WHERE time_synced=1`! |
+| **3** | **`sensor_readings`** | **PK `(node_id, boot_id, seq)`**; `home_id`, `room_id`, `schema_version`, `uptime_ms`, `timestamp` (NULL nếu chưa NTP), `pm25`, `pm10`, `voc_raw`, `co2`, `temperature`, `humidity`, `scd40_sample_at`, `time_synced` (`0`/`1`), `sensor_flags_json`, `received_at`, `payload_hash` | **Gộp 3 việc trong 1 bảng:** (1) `PK(node_id, boot_id, seq)` tự chống trùng QoS 1; (2) `payload_hash` phát hiện xung đột payload; (3) gói chưa NTP lưu luôn với `time_synced=0, timestamp=NULL` — API `/readings`, `/latest` và ML chỉ đọc `WHERE time_synced=1`! |
 | **4** | **`node_status`** | `node_id PK`, `home_id`, `room_id`, `boot_id`, `status_state` (`offline`/`awaiting_confirm`/`online_pending`/`online_confirmed`), `last_seen_at`, `last_status_at`, `max_seq`, `received_count`, `missing_packets`, `sensor_flags_json`, `known_boot_ids_json` | Lưu trạng thái LWT/online, tính `missing_packets = (max_seq + 1) - received_count` chính xác cả khi gói về lệch thứ tự, và dùng `known_boot_ids_json` chặn boot cũ ghi đè mà **không cần bảng `node_boots` riêng**. |
 | **5** | **`label_sessions`** | `label_id PK`, `home_id`, `room_id`, `source_label`, `start_at`, `end_at`, `state` (`active`/`completed`/`cancelled`), `context_json`, `details`, `label_quality` (`confirmed`/`uncertain`), `revision` (mặc định `1`), `history_json`, `created_at`, `updated_at` | Lưu ground truth từ Telegram. Cột `history_json` lưu mảng lịch sử chỉnh sửa (thay bảng `label_revisions`). Kiểm tra `WHERE label_id=? AND revision=?` để trả `409` khi xung đột. |
 | **6** | **`detected_events`** | `event_id PK`, `home_id`, `room_id`, `node_id`, `start_at`, `detected_at`, `end_at`, `status` (`ongoing`/`closed`), `feature_version`, `features_json`, `features_as_of`, `label_ids_json`, `latest_prediction_id`, `latest_source_label`, `created_at`, `updated_at` | Lưu sự kiện phát hiện và snapshot `features_v1` mới nhất. Cột `label_ids_json` lưu danh sách `label_id` giao khoảng (thay bảng join `event_label_links`). |

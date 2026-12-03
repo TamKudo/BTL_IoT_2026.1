@@ -150,10 +150,10 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
             ('bad_id_chars', {'node_id': 'N 01/bad'}),
             ('non_utc_ts', {'timestamp': '2026-11-26T08:00:00+07:00'}),
             ('scd_after_ts', {'scd40_sample_at': '2026-11-26T01:00:05.000Z'}),
-            ('sds_error_with_val', {'sensor_flags': {'sds011': 'error', 'sgp41': 'ok', 'scd40': 'ok'}}),
-            ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'warming_up', 'scd40': 'ok'}}),
-            ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'stale'}}),
-            ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}}),
+            ('sds_error_with_val', {'sensor_flags': {'sds011': 'error', 'sgp40': 'ok', 'scd40': 'ok'}}),
+            ('sgp_warm_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'warming_up', 'scd40': 'ok'}}),
+            ('scd_stale_with_val', {'sensor_flags': {'sds011': 'ok', 'sgp40': 'ok', 'scd40': 'stale'}}),
+            ('legacy_pms_flag', {'sensor_flags': {'pms5003': 'ok', 'sgp40': 'ok', 'scd40': 'ok'}}),
             ('legacy_pm1_field', {'pm1': 8}),
             ('unsynced_with_ts', {'time_synced': False}),
         ]
@@ -164,12 +164,29 @@ class TestSchemasAgainstContractFixtures(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     TelemetryPayload.model_validate(data)
 
+        legacy_telemetry = (
+            {**valid_tel, 'nox_raw': None},
+            {**valid_tel, 'sensor_flags': {'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'ok'}},
+        )
+        for data in legacy_telemetry:
+            with self.assertRaises(ValidationError):
+                TelemetryPayload.model_validate(data)
+            with self.assertRaises(AssertionError):
+                _assert_jsonschema(data, 'telemetry')
+
         with self.assertRaises(ValidationError):
             LabelPatchIn.model_validate({'revision': 1})
         with self.assertRaises(ValidationError):
             LabelPatchIn.model_validate({'revision': 1, 'state': None})
 
         pred_fx = _load_fixture('event_flow.json')
+        legacy_pred = copy.deepcopy(pred_fx['prediction_create_request'])
+        legacy_pred['features']['values']['nox_raw_delta'] = None
+        with self.assertRaises(ValidationError):
+            PredictionCreateIn.model_validate(legacy_pred)
+        with self.assertRaises(AssertionError):
+            _assert_jsonschema(legacy_pred, 'predictionCreate')
+
         bad_ml = copy.deepcopy(pred_fx['prediction_create_request'])
         bad_ml['review_of_prediction_id'] = 'P000'
         with self.assertRaises(ValidationError):

@@ -109,6 +109,25 @@ class TestIngestAndNodesReadingsServices(unittest.TestCase):
             total_rows = conn.execute('SELECT COUNT(*) FROM sensor_readings').fetchone()[0]
         self.assertEqual(total_rows, 2)  # 1 synced + 1 unsynced stored separately via time_synced=0
 
+    def test_stored_sgp41_reading_and_status_use_current_output_shape(self) -> None:
+        packet = TELEMETRY_FX['valid']
+        result = ingest_telemetry(self.db, self.settings, packet, received_at=packet['timestamp'])
+        self.assertEqual(result.status, 'inserted')
+        old_flags = json.dumps({'sds011': 'ok', 'sgp41': 'ok', 'scd40': 'ok'})
+        with self.db.transaction() as conn:
+            conn.execute('UPDATE sensor_readings SET sensor_flags_json = ?', (old_flags,))
+            conn.execute("UPDATE node_status SET sensor_flags_json = ? WHERE node_id = 'N01'", (old_flags,))
+
+        reading = get_latest_reading(self.db, self.tok_h01, 'N01').model_dump()
+        status = get_node_status(self.db, self.settings, self.tok_h01, 'N01').model_dump()
+        _assert_schema(reading, 'reading')
+        _assert_schema(status, 'nodeStatus')
+        self.assertEqual(reading['sensor_flags'], packet['sensor_flags'])
+        self.assertEqual(status['sensor_flags'], packet['sensor_flags'])
+        self.assertEqual(reading['voc_raw'], packet['voc_raw'])
+        with self.db.read() as conn:
+            self.assertEqual(conn.execute('SELECT sensor_flags_json FROM sensor_readings').fetchone()[0], old_flags)
+
     def test_scenario_2_status_lwt_retained_timeout_and_stale_boot(self) -> None:
         # Retained online after backend restart requires fresh telemetry before online=True.
         ingest_status(

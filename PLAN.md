@@ -23,7 +23,7 @@ Mốc tích hợp đầu tiên là thu dữ liệu đáng tin cậy, gán nhãn,
 Firmware chưa được biên dịch và kiểm tra trên phần cứng. Cần chuẩn bị PlatformIO Core/toolchain trước khi build firmware. Backend chưa có phân loại 7 lớp, Telegram, dashboard, báo cáo tuần hoặc LLM. Detector hiện chỉ là prototype và trả unknown. Cần kiểm thử HTTP và MQTT end-to-end trên môi trường triển khai và mạch thật.
 
 [Contract v1](docs/Data_API_Contract.md) và [fixture chung](contracts/README.md) đã có trong repo.
-Schema, topic và mã nhãn prototype cần chuyển đổi theo contract. Khi tích hợp SDS011 và SGP40, nhóm cần chốt cờ chất lượng và cách chuyển đổi dữ liệu với các module dùng v1. Xem [quy ước chuyển đổi](docs/Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại) và [phân công thư mục](docs/TEAM_WORKFLOW.md).
+Các module tích hợp SDS011 và SGP40 dùng topic, cờ chất lượng và mã nhãn của contract v1. Firmware prototype cần chuyển sang giao diện này. Xem [quy ước chuyển đổi](docs/Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại) và [phân công thư mục](docs/TEAM_WORKFLOW.md).
 HTTP server và MQTT worker giữ state detector riêng; trước mắt mỗi node chỉ đi qua một
 tiến trình ingest. State chưa phục hồi sau restart; chưa có quarantine hoặc lưu LWT.
 
@@ -91,8 +91,8 @@ P0: hoàn thành trước thu chính thức. P1: hoàn thiện trước triển 
 
 ### Quy ước cần chốt trước khi nhân bản nút
 
-- SDS011 xuất PM2.5 và PM10 theo µg/m³. Khi dữ liệu đi qua cấu trúc còn giữ các trường `pm1` và `particles_gt_*`, biểu diễn các kênh SDS011 không đo bằng `null`.
-- CO₂ dùng ppm, nhiệt độ dùng °C, độ ẩm dùng %RH. `voc_raw` là tín hiệu thô tính theo ticks. Trong cấu trúc còn giữ `nox_raw`, mẫu SGP40 dùng `null`.
+- SDS011 xuất PM2.5 và PM10 theo µg/m³. Contract dùng `pm25` và `pm10` cho kênh bụi.
+- CO₂ dùng ppm, nhiệt độ dùng °C, độ ẩm dùng %RH. `voc_raw` là tín hiệu thô tính theo ticks. Dùng cờ `sensor_flags.sgp40` cho SGP40 và giữ `voc_raw: null` khi chưa có mẫu hợp lệ. Payload mới bỏ trường NOx.
 - Timestamp phép đo, timestamp gửi và timestamp backend nhận là ba đại lượng khác nhau. CO₂ được lặp trong gói 1 Hz phải có tuổi số đo và cờ có mẫu mới để không giả tăng số mẫu.
 - Chưa sync NTP: lưu riêng với boot_id/uptime/time_quality. Chỉ quy đổi UTC khi có cơ sở; không gán giờ nhận thành giờ đo cho dữ liệu phát lại.
 - Boot ID nên dùng UUID hoặc định danh đủ dài; khóa chống trùng gồm home_id/node_id/boot_id/seq. Bản prototype mới dùng giá trị ngẫu nhiên 32 bit, cần nâng cấp.
