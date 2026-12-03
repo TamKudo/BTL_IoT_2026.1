@@ -105,3 +105,24 @@ event_patch = {**event.patch_payload(), 'features': snapshot}
 - Slot 1 giây được neo tại `start_at`. Lấy phần nguyên của số giây từ `start_at` đến từng mẫu. Đếm mỗi slot có PM2.5 hợp lệ một lần, chia cho số slot từ 0 đến slot chứa `as_of`. Ví dụ cửa sổ dài 2 giây có 3 slot. Nếu có reading trong cửa sổ mà tất cả đều thiếu PM2.5 hợp lệ thì tỷ lệ là 0. Nếu không có reading nào, tỷ lệ là `null`.
 
 `as_of` phải nằm trong cửa sổ sự kiện. Khi đóng sự kiện, dùng `as_of=end_at`. Khi gọi ở các mốc dự đoán 30/60/120 giây, caller chọn mốc từ `detected_at` theo contract. Snapshot trả đúng hai khóa `as_of` và `values` để dùng với schema v1.
+
+## ML-05 · Baseline theo luật
+
+```powershell
+python -m ml.replay --baseline
+```
+
+Replay in các body JSON Lines theo tên trong [fixture luồng event](../contracts/fixtures/event_flow.json). Mỗi nhóm bắt đầu bằng `event_create_request` của một sự kiện, tiếp theo là các `prediction_create_request` ở mốc đủ thời gian, `event_patch_request` để đóng và `final_prediction_request`. `demo-stable` có 0 sự kiện. `demo-spike` chỉ có số đo bụi và trả `unknown` ở kết quả cuối. `demo-multisensor` có dữ liệu giả lập ủng hộ `frying` ở các mốc 30/60/120 giây và kết quả cuối.
+
+[`build_rule_prediction`](baseline.py) nhận event và snapshot từ ML-04. Mọi dự đoán có `method='rule'`, `model_version='rule-v1'`, `decision_status='uncertain'` và `confidence=null`. Một mốc sớm phải đúng `detected_at + window_s` và nằm trước lúc đóng. Kết quả cuối dùng `window_s=null` và `as_of=end_at`.
+
+Baseline cần có đỉnh PM2.5 và tỷ lệ mẫu PM2.5 hợp lệ từ 0,8. Độ tăng đỉnh lấy `pm25_peak` trừ nền PM2.5 của detector. Các ngưỡng dưới đây dùng để chạy demo và cần đối chiếu với dữ liệu thật:
+
+- `frying` khi đỉnh PM2.5 tăng từ 30 µg/m³, VOC raw tăng từ 200 ticks và nhiệt độ tăng từ 1 °C.
+- `boiling` khi đỉnh PM2.5 tăng dưới 30 µg/m³, độ ẩm tăng từ 3 điểm %RH và nhiệt độ tăng từ 0,5 °C.
+- `cleaning` khi đỉnh PM2.5 tăng dưới 30 µg/m³ và VOC raw tăng từ 500 ticks.
+- `occupied_room` khi đỉnh PM2.5 tăng dưới 30 µg/m³, CO₂ tăng từ 150 ppm và VOC raw dao động trong ±100 ticks so với nền.
+
+Thiếu tín hiệu bắt buộc, thiếu độ phủ, hoặc có nhiều luật cùng khớp thì trả `unknown`. Các ca thắp hương, hương muỗi và bụi từ ngoài trời cần thêm bằng chứng để phân biệt với các ứng viên khác. Các nhãn gợi ý từ `rule-v1` dùng để thử luồng dự đoán và review.
+
+Khi nối Backend, lấy `event_id` từ response của `POST /internal/v1/events` và truyền qua path của PATCH event và POST prediction. Caller cấp `Idempotency-Key` riêng cho từng thao tác POST và dùng lại khóa khi retry. Lệnh replay xuất body offline cho các sự kiện đã đóng.
