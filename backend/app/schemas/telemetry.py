@@ -53,7 +53,7 @@ class TelemetryPayload(StrictModel):
         if self.sensor_flags.sds011 != 'ok' and (self.pm25 is not None or self.pm10 is not None):
             raise ValueError('Các trường bụi SDS011 phải là null khi cờ sds011 khác ok')
         if self.sensor_flags.sgp40 != 'ok' and self.voc_raw is not None:
-            raise ValueError('voc_raw phải là null khi cờ sgp40 khác ok')
+            raise ValueError('Trường voc_raw của SGP40 phải là null khi cờ sgp40 khác ok')
         scd = (self.co2, self.temperature, self.humidity, self.scd40_sample_at)
         if self.sensor_flags.scd40 != 'ok' and any(v is not None for v in scd):
             raise ValueError('Các trường SCD40 phải là null khi cờ scd40 khác ok')

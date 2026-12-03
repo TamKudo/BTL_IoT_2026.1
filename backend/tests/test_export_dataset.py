@@ -109,6 +109,8 @@ class TestExportDataset(unittest.TestCase):
             _assert_def(item, 'reading')
             self.assertNotEqual(item['home_id'], 'demo')
             self.assertTrue(item['time_synced'])
+            self.assertNotIn('nox_raw', item)
+            self.assertIn('sgp40', item['sensor_flags'])
         self.assertEqual(
             [r['timestamp'] for r in readings],
             ['2026-11-26T01:00:00.000Z', '2026-11-26T01:00:01.000Z', '2026-11-26T01:00:10.000Z'],

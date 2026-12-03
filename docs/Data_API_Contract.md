@@ -17,7 +17,7 @@
 
 ### 1.2. Sensor reading — bản ghi mỗi giây (F1, F2)
 
-Bảng và ví dụ dưới đây mô tả payload v1 cho Nova SDS011, SGP40 và SCD40.
+Bảng và ví dụ dưới đây mô tả payload v1 chuẩn cho cấu hình phần cứng **Nova SDS011 + SGP40 + SCD40**.
 
 | Trường | Kiểu | Đơn vị / ý nghĩa |
 |---|---|---|
@@ -30,7 +30,7 @@ Bảng và ví dụ dưới đây mô tả payload v1 cho Nova SDS011, SGP40 và
 | uptime_ms | integer | Mili giây đơn điệu kể từ lúc khởi động, không quay về 0 trong cùng boot |
 | timestamp | string/null | Thời điểm tạo bản ghi theo UTC. Null khi `time_synced=false` |
 | pm25, pm10 | number/null | µg/m³, Nova SDS011 |
-| voc_raw | integer/null | Tín hiệu VOC thô của SGP40, đơn vị ticks |
+| voc_raw | integer/null | Tín hiệu thô VOC (ticks), SGP40; không phải ppm/ppb |
 | co2 | number/null | ppm, SCD40 |
 | temperature | number/null | °C |
 | humidity | number/null | %RH |
@@ -62,11 +62,11 @@ Ví dụ payload:
 }
 ```
 
-Lưu ý: chu kỳ gửi gói 1 giây không có nghĩa tất cả cảm biến đều cho mẫu mới mỗi giây. SCD40 có thể giữ mẫu hợp lệ gần nhất và gửi kèm thời điểm mẫu; backend/ML phải nhận biết tuổi mẫu. Nova SDS011 cung cấp hai kênh nồng độ khối lượng `pm25` và `pm10` (µg/m³), không có `pm1` và số đếm hạt.
+Lưu ý: chu kỳ gửi gói 1 giây không có nghĩa tất cả cảm biến đều cho mẫu mới mỗi giây. SCD40 có thể giữ mẫu hợp lệ gần nhất và gửi kèm thời điểm mẫu; backend/ML phải nhận biết tuổi mẫu. Nova SDS011 cung cấp hai kênh nồng độ khối lượng `pm25` và `pm10` (µg/m³, không có `pm1` và số đếm hạt); SGP40 cung cấp một kênh khí thô `voc_raw` (ticks, không có kênh NOx).
 
-Mỗi sensor có trạng thái `ok` cho mẫu dùng được, `warming_up` trong lúc khởi động/conditioning, `stale` khi mẫu cuối đã quá hạn và `error` khi đọc lỗi. Với trạng thái khác `ok`, đặt tất cả giá trị của sensor đó về `null`, kể cả `scd40_sample_at` nếu áp dụng. SCD40 ở trạng thái `ok` có thể lặp mẫu và giữ nguyên `scd40_sample_at`. Mốc này phải có khi SCD40 và giờ đều hợp lệ, đồng thời không muộn hơn `timestamp`. Khi chưa đồng bộ, cả hai timestamp đều null và vẫn có thể giữ các giá trị đo hợp lệ.
+Mỗi sensor có trạng thái `ok` cho mẫu dùng được, `warming_up` trong lúc khởi động/ổn định ban đầu, `stale` khi mẫu cuối đã quá hạn và `error` khi đọc lỗi. Với trạng thái khác `ok`, đặt tất cả giá trị của sensor đó về `null`, kể cả `scd40_sample_at` nếu áp dụng. SCD40 ở trạng thái `ok` có thể lặp mẫu và giữ nguyên `scd40_sample_at`. Mốc này phải có khi SCD40 và giờ đều hợp lệ, đồng thời không muộn hơn `timestamp`. Khi chưa đồng bộ, cả hai timestamp đều null và vẫn có thể giữ các giá trị đo hợp lệ.
 
-Ngưỡng tuổi mẫu ban đầu dựa trên prototype. SDS011 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP40 dùng VOC của lần đọc hiện tại khi cảm biến sẵn sàng và kiểm tra CRC thành công. Nếu `sensor_flags.sgp40` khác `ok`, đặt `voc_raw: null`. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
+Ngưỡng tuổi mẫu ban đầu dựa trên prototype. SDS011 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP40 đọc `voc_raw` theo nhịp 1 Hz và đặt cờ `warming_up` trong giai đoạn ổn định sau khi mới bật nguồn. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
 
 Backend thêm `received_at` khi lưu, giữ riêng gói chưa đồng bộ để chẩn đoán hoặc hiệu chỉnh có căn cứ. Dữ liệu này nằm ngoài API readings và đầu vào ML cho tới khi có timestamp hiệu chỉnh. Giữ bản gốc và ghi nguồn gốc hiệu chỉnh. Khóa chống trùng `(node_id, boot_id, seq)`. Giao lại payload giống nhau là no-op. Cùng khóa nhưng khác payload giữ bản đầu và ghi xung đột. Mẫu đến muộn có thể vào lịch sử và sửa bộ đếm mất gói. Dự đoán realtime đã xuất được giữ nguyên.
 
@@ -283,8 +283,6 @@ Xem [phân công thư mục và ranh giới bàn giao](TEAM_WORKFLOW.md) và [sc
 ## 5. Chuyển từ prototype hiện tại
 
 - Firmware và MQTT ingest chuyển cùng lượt từ `indoor/...` sang `iot/v1/...` và chuyển status chuỗi sang JSON. Trong lab có thể chạy riêng phiên cũ và phiên v1 bằng topic riêng.
-- Gói prototype dùng `schema=1`, `ts` Unix giây, `ntp_synced` và `scd_age_ms`. Firmware v1 chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at` và các cờ chất lượng ở mục 1.2. Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Dữ liệu mới bỏ PM1 và số đếm hạt.
-- SGP40 phát `voc_raw` với `sensor_flags.sgp40`. Payload v1 mới bỏ `nox_raw` và `features_v1` bỏ `nox_raw_delta`. Gói gửi mới có khóa cảm biến SGP41 hoặc trường NOx bị từ chối.
-- Khi đọc dữ liệu SQLite đã lưu theo cấu hình SDS011 + SGP41, API và export biểu diễn cờ VOC cũ qua khóa `sgp40` và bỏ NOx khỏi đầu ra. Đây là phép chuyển định dạng, nguồn của VOC lịch sử vẫn là SGP41. Cột và JSON lịch sử trong SQLite lưu nguyên dữ liệu gốc.
+- Gói cũ dùng `schema=1`, `ts` Unix giây, `ntp_synced`, `scd_age_ms`, `pm1`, mảng sáu số đếm và `nox_raw`. Firmware v1 (dùng Nova SDS011 + SGP40 + SCD40) chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at`, `sensor_flags.sds011`, `sensor_flags.sgp40`, chỉ gửi hai kênh bụi `pm25`, `pm10` và một kênh khí `voc_raw` (đã loại bỏ `pm1`, `particles_gt_*`, `nox_raw` và `features_v1.nox_raw_delta` khỏi schema v1). Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Kiểm tra mã node duy nhất toàn hệ thống trước khi dùng khóa chống trùng mới.
 - Backend tạo `/api/v1/...` song song với API demo. Mã nhãn cũ `mosquito_coil`, `crowded`, `outdoor` lần lượt đổi thành `mosquito_incense`, `occupied_room`, `outdoor_inflow`. Khi chuyển nhãn đã có, giữ nguồn gốc và xử lý `room_id` thiếu bằng quy tắc có thể kiểm chứng.
 - [Hướng dẫn prototype](DEVELOPMENT.md) mô tả lệnh và giao diện đang chạy. Mốc tích hợp đầu là một reading v1 đi từ firmware hoặc fixture qua MQTT, lưu đúng một lần và xuất hiện ở `GET /api/v1/readings`.

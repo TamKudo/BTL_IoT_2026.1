@@ -91,8 +91,8 @@ P0: hoàn thành trước thu chính thức. P1: hoàn thiện trước triển 
 
 ### Quy ước cần chốt trước khi nhân bản nút
 
-- SDS011 xuất PM2.5 và PM10 theo µg/m³. Contract dùng `pm25` và `pm10` cho kênh bụi.
-- CO₂ dùng ppm, nhiệt độ dùng °C, độ ẩm dùng %RH. `voc_raw` là tín hiệu thô tính theo ticks. Dùng cờ `sensor_flags.sgp40` cho SGP40 và giữ `voc_raw: null` khi chưa có mẫu hợp lệ. Payload mới bỏ trường NOx.
+- SDS011 xuất PM2.5 và PM10 theo µg/m³ (`pm1` và `particles_gt_*` đã loại khỏi schema v1; khi đọc log prototype cũ còn các cột này thì bỏ qua hoặc giữ `null`).
+- CO₂ dùng ppm, nhiệt độ dùng °C, độ ẩm dùng %RH. `voc_raw` từ SGP40 là tín hiệu thô tính theo ticks (`nox_raw` và `features_v1.nox_raw_delta` đã loại khỏi schema v1).
 - Timestamp phép đo, timestamp gửi và timestamp backend nhận là ba đại lượng khác nhau. CO₂ được lặp trong gói 1 Hz phải có tuổi số đo và cờ có mẫu mới để không giả tăng số mẫu.
 - Chưa sync NTP: lưu riêng với boot_id/uptime/time_quality. Chỉ quy đổi UTC khi có cơ sở; không gán giờ nhận thành giờ đo cho dữ liệu phát lại.
 - Boot ID nên dùng UUID hoặc định danh đủ dài; khóa chống trùng gồm home_id/node_id/boot_id/seq. Bản prototype mới dùng giá trị ngẫu nhiên 32 bit, cần nâng cấp.

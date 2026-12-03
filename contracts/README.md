@@ -2,7 +2,7 @@
 
 [Data API Contract](../docs/Data_API_Contract.md) mô tả giao diện và hành vi. `v1.schema.json` chứa các kiểu JSON dùng chung trong `$defs`, gồm telemetry/status, dữ liệu API và payload nội bộ. Các quy tắc liên bản ghi như chống trùng, quyền theo hộ, thứ tự thời gian và ID liên quan được kiểm thử ở ranh giới module.
 
-Schema và fixture v1 dùng cấu hình **Nova SDS011 + SGP40 + SCD40**. Kênh bụi gồm `pm25` và `pm10`. Kênh khí gồm `voc_raw` và dùng cờ `sensor_flags.sgp40`. Payload mới bỏ `nox_raw` và `nox_raw_delta`. Xem [quy ước chuyển đổi](../docs/Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
+Schema và fixture v1 dùng cấu hình phần cứng **Nova SDS011 + SGP40 + SCD40** (chỉ giữ hai kênh bụi `pm25`, `pm10`, kênh khí `voc_raw` và cờ chất lượng `sensor_flags.sds011`, `sensor_flags.sgp40`, `sensor_flags.scd40`; đã loại bỏ `pm1`, 6 trường số đếm hạt của PMS5003, `nox_raw` của SGP41 và `nox_raw_delta` khỏi `features_v1`). Xem [bối cảnh dự án](../docs/PROJECT_CONTEXT.md#8-quyết-định-giao-tiếp-và-dữ-liệu).
 
 - [telemetry.json](fixtures/telemetry.json) có mẫu chuẩn, lỗi/đang khởi động/quá hạn, chưa NTP, gói giao trùng và reboot. Bản ghi `duplicate` cố ý giống `valid`.
 - [rest_api.json](fixtures/rest_api.json) có mẫu response dùng cho dashboard, request/response tạo và sửa nhãn, và response lỗi.
