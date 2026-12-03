@@ -42,9 +42,9 @@
   - Tính cả báo cáo từng phòng (`room_id`) và tổng hợp cả hộ (`room_id = null`), lưu qua `upsert_weekly_report()`.
   - Nhận callback tùy chọn `recommender(stats_dict) -> list[str]` (đã ẩn danh bỏ `home_id`/`room_id`) để gọi LLM của Phúc diễn đạt `recommendations` (trả `[]` khi chưa có LLM, lỗi/timeout, hoặc `coverage_ratio < 0.7`).
   - CLI chạy trực tiếp: `python -m backend.reports.weekly_calculator --home H01 --week-start YYYY-MM-DD --db indoor_v1.db` + unit/API tests trong `backend/tests/test_weekly_calculator.py`.
-- [ ] **Chặng 8B — Kiểm thử tự động 6 kịch bản tích hợp v1 (`tests/integration/`):**
-  - Tự động hóa đầy đủ 6 kịch bản trong [tests/integration/README.md](../tests/integration/README.md) (dedup/unsynced, status/LWT, labels/revision 409, event/prediction/LLM review, dashboard/null/weekly report, telemetry SGP40 chuẩn & từ chối trường NOx/SGP41 cũ).
-  - Unit tests riêng cho `weekly_calculator` (`backend/tests/test_weekly_calculator.py`).
+- [x] **Chặng 8B — Kiểm thử tự động 6 kịch bản tích hợp v1 (`tests/integration/test_v1_scenarios.py`):**
+  - Tự động hóa đầy đủ 6 kịch bản trong [tests/integration/README.md](../tests/integration/README.md) nối xuyên module (`MqttIngestBridge` + SQLite + REST/Internal API + `ml.readings` + `llm.mock_reviewer`/`llm.prompt` + `backend.reports.weekly_calculator` + `contracts/v1.schema.json`).
+  - Bao gồm kiểm thử hồi quy SGP40 chuẩn, quarantine gói cũ chứa `sgp41`/`nox_raw`/`nox_raw_delta`, xác nhận đồng bộ 11 đặc trưng `features_v1` giữa Contract – Backend – LLM, và luồng `POST/GET /api/v1/predictions/{id}/confirmation`.
 
 ---
 
