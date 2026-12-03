@@ -116,7 +116,7 @@ def export_dataset(
             'ORDER BY home_id ASC, room_id ASC, node_id ASC, timestamp ASC, boot_id ASC, seq ASC'
         )
 
-        sensor_ok = Counter({'sds011': 0, 'sgp41': 0, 'scd40': 0})
+        sensor_ok = Counter({'sds011': 0, 'sgp40': 0, 'scd40': 0})
         exported_by_node: Counter[str] = Counter()
         exported_readings = 0
         min_ts: str | None = None
@@ -133,7 +133,7 @@ def export_dataset(
                     min_ts = ts if min_ts is None or ts < min_ts else min_ts
                     max_ts = ts if max_ts is None or ts > max_ts else max_ts
                 flags = reading.sensor_flags
-                for sensor in ('sds011', 'sgp41', 'scd40'):
+                for sensor in ('sds011', 'sgp40', 'scd40'):
                     if getattr(flags, sensor) == 'ok':
                         sensor_ok[sensor] += 1
 

@@ -33,7 +33,6 @@ class FeatureValues(StrictModel):
     pm10_peak: FiniteNum | None
     pm25_pm10_ratio: FiniteNum | None
     voc_raw_delta: FiniteNum | None
-    nox_raw_delta: FiniteNum | None
     co2_delta: FiniteNum | None
     temperature_delta: FiniteNum | None
     humidity_delta: FiniteNum | None

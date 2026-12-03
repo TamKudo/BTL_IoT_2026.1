@@ -21,7 +21,7 @@ SensorFlag = Literal['ok', 'warming_up', 'stale', 'error']
 
 class SensorFlags(StrictModel):
     sds011: SensorFlag
-    sgp41: SensorFlag
+    sgp40: SensorFlag
     scd40: SensorFlag
 
 
@@ -37,7 +37,6 @@ class TelemetryPayload(StrictModel):
     pm25: NonNegNum | None
     pm10: NonNegNum | None
     voc_raw: NonNegInt | None
-    nox_raw: NonNegInt | None
     co2: NonNegNum | None
     temperature: FiniteNum | None
     humidity: HumidityNum | None
@@ -53,8 +52,8 @@ class TelemetryPayload(StrictModel):
             raise ValueError('timestamp và scd40_sample_at phải là null khi time_synced là false')
         if self.sensor_flags.sds011 != 'ok' and (self.pm25 is not None or self.pm10 is not None):
             raise ValueError('Các trường bụi SDS011 phải là null khi cờ sds011 khác ok')
-        if self.sensor_flags.sgp41 != 'ok' and (self.voc_raw is not None or self.nox_raw is not None):
-            raise ValueError('Các trường SGP41 phải là null khi cờ sgp41 khác ok')
+        if self.sensor_flags.sgp40 != 'ok' and self.voc_raw is not None:
+            raise ValueError('Trường voc_raw của SGP40 phải là null khi cờ sgp40 khác ok')
         scd = (self.co2, self.temperature, self.humidity, self.scd40_sample_at)
         if self.sensor_flags.scd40 != 'ok' and any(v is not None for v in scd):
             raise ValueError('Các trường SCD40 phải là null khi cờ scd40 khác ok')
