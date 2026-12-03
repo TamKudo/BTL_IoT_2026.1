@@ -57,7 +57,7 @@
     "missing_packets": 0,
     "sensor_flags": {
       "sds011": "ok",
-      "sgp41": "ok",
+      "sgp40": "ok",
       "scd40": "ok"
     }
   }
@@ -90,13 +90,12 @@
     "pm25": 12,
     "pm10": 18,
     "voc_raw": 25000,
-    "nox_raw": 14000,
     "co2": 650,
     "temperature": 25.4,
     "humidity": 62.1,
     "scd40_sample_at": "2026-11-26T00:59:57.000Z",
     "time_synced": true,
-    "sensor_flags": {"sds011": "ok", "sgp41": "ok", "scd40": "ok"},
+    "sensor_flags": {"sds011": "ok", "sgp40": "ok", "scd40": "ok"},
     "received_at": "2026-11-26T01:00:00.120Z"
   }
   ```

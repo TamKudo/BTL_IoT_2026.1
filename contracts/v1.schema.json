@@ -34,10 +34,10 @@
       "type": "object",
       "properties": {
         "sds011": {"enum":["ok","warming_up","stale","error"]},
-        "sgp41": {"enum":["ok","warming_up","stale","error"]},
+        "sgp40": {"enum":["ok","warming_up","stale","error"]},
         "scd40": {"enum":["ok","warming_up","stale","error"]}
       },
-      "required": ["sds011","sgp41","scd40"],
+      "required": ["sds011","sgp40","scd40"],
       "additionalProperties": false
     },
     "telemetry": {
@@ -54,7 +54,6 @@
         "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "temperature": {"anyOf":[{"type":"number"},{"type":"null"}]},
         "humidity": {"anyOf":[{"type":"number","minimum":0,"maximum":100},{"type":"null"}]},
@@ -74,7 +73,6 @@
         "pm25",
         "pm10",
         "voc_raw",
-        "nox_raw",
         "co2",
         "temperature",
         "humidity",
@@ -99,8 +97,8 @@
           }
         },
         {
-          "if": {"properties":{"sensor_flags":{"properties":{"sgp41":{"const":"ok"}}}}},
-          "else": {"properties":{"voc_raw":{"type":"null"},"nox_raw":{"type":"null"}}}
+          "if": {"properties":{"sensor_flags":{"properties":{"sgp40":{"const":"ok"}}}}},
+          "else": {"properties":{"voc_raw":{"type":"null"}}}
         },
         {
           "if": {"properties":{"sensor_flags":{"properties":{"scd40":{"const":"ok"}}}}},
@@ -135,7 +133,6 @@
         "pm25": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "pm10": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "voc_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
-        "nox_raw": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
         "co2": {"anyOf":[{"type":"number","minimum":0},{"type":"null"}]},
         "temperature": {"anyOf":[{"type":"number"},{"type":"null"}]},
         "humidity": {"anyOf":[{"type":"number","minimum":0,"maximum":100},{"type":"null"}]},
@@ -156,7 +153,6 @@
         "pm25",
         "pm10",
         "voc_raw",
-        "nox_raw",
         "co2",
         "temperature",
         "humidity",
@@ -182,8 +178,8 @@
           }
         },
         {
-          "if": {"properties":{"sensor_flags":{"properties":{"sgp41":{"const":"ok"}}}}},
-          "else": {"properties":{"voc_raw":{"type":"null"},"nox_raw":{"type":"null"}}}
+          "if": {"properties":{"sensor_flags":{"properties":{"sgp40":{"const":"ok"}}}}},
+          "else": {"properties":{"voc_raw":{"type":"null"}}}
         },
         {
           "if": {"properties":{"sensor_flags":{"properties":{"scd40":{"const":"ok"}}}}},
@@ -333,7 +329,6 @@
             "pm10_peak": {"anyOf":[{"type":"number"},{"type":"null"}]},
             "pm25_pm10_ratio": {"anyOf":[{"type":"number"},{"type":"null"}]},
             "voc_raw_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
-            "nox_raw_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
             "co2_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
             "temperature_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
             "humidity_delta": {"anyOf":[{"type":"number"},{"type":"null"}]},
@@ -347,7 +342,6 @@
             "pm10_peak",
             "pm25_pm10_ratio",
             "voc_raw_delta",
-            "nox_raw_delta",
             "co2_delta",
             "temperature_delta",
             "humidity_delta",

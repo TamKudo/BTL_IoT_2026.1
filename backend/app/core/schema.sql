@@ -28,7 +28,6 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
   pm25 REAL CHECK (pm25 IS NULL OR pm25 >= 0),
   pm10 REAL CHECK (pm10 IS NULL OR pm10 >= 0),
   voc_raw INTEGER CHECK (voc_raw IS NULL OR voc_raw >= 0),
-  nox_raw INTEGER CHECK (nox_raw IS NULL OR nox_raw >= 0),
   co2 REAL CHECK (co2 IS NULL OR co2 >= 0),
   temperature REAL,
   humidity REAL CHECK (humidity IS NULL OR (humidity >= 0 AND humidity <= 100)),

@@ -15,22 +15,12 @@ from typing import Any
 from backend.app.core.config import load_settings
 from backend.app.core.db import Database, now_utc_iso
 from backend.app.core.pagination import validate_time_range
-from backend.app.schemas import LabelOut, ReadingOut
-from backend.app.services.ingest import TELEMETRY_SCALAR_COLS
+from backend.app.schemas import LabelOut
+from backend.app.services.nodes_readings import reading_from_row
 
 
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _row_to_reading(row: Any) -> ReadingOut:
-    data: dict[str, Any] = {col: row[col] for col in TELEMETRY_SCALAR_COLS}
-    data['timestamp'] = row['timestamp']
-    data['scd40_sample_at'] = row['scd40_sample_at']
-    data['time_synced'] = bool(row['time_synced'])
-    data['sensor_flags'] = json.loads(row['sensor_flags_json'])
-    data['received_at'] = row['received_at']
-    return ReadingOut.model_validate(data)
 
 
 def _row_to_label(row: Any, *, strip_details: bool) -> LabelOut:
@@ -116,7 +106,7 @@ def export_dataset(
             'ORDER BY home_id ASC, room_id ASC, node_id ASC, timestamp ASC, boot_id ASC, seq ASC'
         )
 
-        sensor_ok = Counter({'sds011': 0, 'sgp41': 0, 'scd40': 0})
+        sensor_ok = Counter({'sds011': 0, 'sgp40': 0, 'scd40': 0})
         exported_by_node: Counter[str] = Counter()
         exported_readings = 0
         min_ts: str | None = None
@@ -124,7 +114,7 @@ def export_dataset(
 
         with readings_path.open('w', encoding='utf-8', newline='\n') as fh:
             for row in conn.execute(r_sql, r_params):
-                reading = _row_to_reading(row)
+                reading = reading_from_row(row)
                 fh.write(json.dumps(reading.model_dump(mode='json'), ensure_ascii=False, separators=(',', ':')) + '\n')
                 exported_readings += 1
                 exported_by_node[reading.node_id] += 1
@@ -133,7 +123,7 @@ def export_dataset(
                     min_ts = ts if min_ts is None or ts < min_ts else min_ts
                     max_ts = ts if max_ts is None or ts > max_ts else max_ts
                 flags = reading.sensor_flags
-                for sensor in ('sds011', 'sgp41', 'scd40'):
+                for sensor in ('sds011', 'sgp40', 'scd40'):
                     if getattr(flags, sensor) == 'ok':
                         sensor_ok[sensor] += 1
 

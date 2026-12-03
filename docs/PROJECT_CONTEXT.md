@@ -108,8 +108,8 @@ Không triển khai tuần tự theo kiểu IoT xong mới làm backend, backend
 
 ## 7. Yêu cầu đánh giá Machine Learning
 
-- Dùng PM2.5 và PM10 cho nhóm đặc trưng bụi. Khi dữ liệu còn các cột `pm1` hoặc `particles_gt_*`, các giá trị đó là `null` với mẫu SDS011.
-- Dùng VOC cho nhóm đặc trưng khí. Tập huấn luyện và đầu vào suy luận cho cấu hình SGP40 không phụ thuộc vào NOx. Trong đầu ra còn giữ `features_v1`, `nox_raw_delta` nhận `null`.
+- Dùng PM2.5 và PM10 từ SDS011 cho nhóm đặc trưng bụi.
+- Dùng VOC từ SGP40 cho nhóm đặc trưng khí. Tập huấn luyện, đầu vào suy luận và snapshot `features_v1` đều bỏ NOx.
 - Baseline rule-based trước, sau đó Random Forest và/hoặc XGBoost để so sánh.
 - Đánh giá khả năng nhận diện sớm tại 30, 60 và 120 giây kể từ thời điểm bắt đầu sự kiện.
 - Macro-F1 và confusion matrix; chia tập theo sự kiện, không chia ngẫu nhiên theo từng dòng cảm biến.
@@ -131,7 +131,7 @@ Draft [Data API Contract v1](Data_API_Contract.md) quy định:
 
 Các module dùng [fixture và schema chung](../contracts/README.md) để phát triển song song. Firmware và backend cần chuyển topic, schema và mã nhãn theo mục chuyển đổi trong contract. [Phân công thư mục](TEAM_WORKFLOW.md) xác định người phụ trách từng giao diện.
 
-Draft v1 và fixture hiện mô tả payload dùng PMS5003 và SGP41, gồm `sensor_flags.pms5003` và `sensor_flags.sgp41`. Khi tích hợp SDS011 và SGP40, firmware và backend cần thống nhất cờ chất lượng và cách tương thích với schema, API, fixture và pipeline ML. Xem [quy ước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
+Draft v1, fixture, backend và ML dùng các cờ `sensor_flags.sds011`, `sensor_flags.sgp40` và `sensor_flags.scd40`. Bước tích hợp phần cứng cần chuyển firmware prototype sang cấu hình này. Xem [quy ước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
 
 ## 9. Ràng buộc và an toàn
 

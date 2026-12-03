@@ -151,7 +151,6 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "pm25": null,
       "pm10": null,
       "voc_raw": null,
-      "nox_raw": null,
       "co2": null,
       "temperature": null,
       "humidity": null,
@@ -159,7 +158,7 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "time_synced": true,
       "sensor_flags": {
         "sds011": "error",
-        "sgp41": "warming_up",
+        "sgp40": "warming_up",
         "scd40": "stale"
       },
       "received_at": "2026-11-26T01:00:01.120Z"
@@ -176,7 +175,6 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "pm25": 12.0,
       "pm10": 18.0,
       "voc_raw": 25000,
-      "nox_raw": 14000,
       "co2": 650.0,
       "temperature": 25.4,
       "humidity": 62.1,
@@ -184,7 +182,7 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "time_synced": true,
       "sensor_flags": {
         "sds011": "ok",
-        "sgp41": "ok",
+        "sgp40": "ok",
         "scd40": "ok"
       },
       "received_at": "2026-11-26T01:00:00.120Z"
