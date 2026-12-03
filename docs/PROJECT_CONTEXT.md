@@ -9,6 +9,7 @@
 - **Tên tiếng Anh:** Early identification of indoor emission sources in Vietnamese households using a multi-sensor IoT network.
 - **Quy mô:** Nhóm 4 thành viên, kế hoạch 12 tuần, triển khai 2–3 nút cảm biến và thu dữ liệu tại ít nhất 3 hộ gia đình.
 - **Cảm biến bụi đã chọn:** Nhóm chuyển từ PMS5003 sang Nova SDS011 vì không mua được PMS5003. Firmware prototype trong repository vẫn dùng parser PMS5003. Hỗ trợ SDS011 cần được tích hợp và kiểm thử trên board.
+- **Cảm biến khí đã chọn:** Nhóm chuyển từ SGP41 sang SGP40 để thu tín hiệu VOC raw và chấp nhận bỏ kênh NOx. Firmware prototype vẫn dùng trình tự đo của SGP41.
 - **Trạng thái hiện tại:** Đã có đề cương, phương án phân công và prototype firmware ESP32 + HTTP/MQTT ingest + SQLite + API nhãn + detector PM2.5 + dữ liệu mô phỏng. Kiểm thử backend đã chạy trên máy phát triển, còn build firmware, phần cứng, MQTT end-to-end và dataset thực cần xác minh. Draft v1 và fixture chung sẵn sàng cho việc phát triển các module tiếp theo.
 
 ### Bài toán
@@ -63,7 +64,7 @@ flowchart TD
 
 - ESP32 làm bộ điều khiển nút cảm biến.
 - Nova SDS011: PM2.5 và PM10 qua UART, đơn vị µg/m³. PM1 và số đếm hạt theo kích thước nằm ngoài các kênh đo của SDS011.
-- SGP41: tín hiệu thô VOC và NOx; không diễn giải giá trị raw là nồng độ ppm/ppb.
+- SGP40: tín hiệu VOC thô (`voc_raw`) qua I²C, tính theo ticks. Cấu hình này không có phép đo NOx.
 - SCD40: CO₂, nhiệt độ và độ ẩm.
 - Chu kỳ truyền gói dự kiến 1 giây; cần tuân theo chu kỳ tạo mẫu thật của từng cảm biến và ghi nhận thời điểm mẫu.
 
@@ -107,7 +108,8 @@ Không triển khai tuần tự theo kiểu IoT xong mới làm backend, backend
 
 ## 7. Yêu cầu đánh giá Machine Learning
 
-- Dùng PM2.5 và PM10 từ Nova SDS011 cho nhóm đặc trưng bụi (`pm1` và `particles_gt_*` đã được loại khỏi schema v1).
+- Dùng PM2.5 và PM10 từ SDS011 cho nhóm đặc trưng bụi.
+- Dùng VOC từ SGP40 cho nhóm đặc trưng khí. Tập huấn luyện, đầu vào suy luận và snapshot `features_v1` đều bỏ NOx.
 - Baseline rule-based trước, sau đó Random Forest và/hoặc XGBoost để so sánh.
 - Đánh giá khả năng nhận diện sớm tại 30, 60 và 120 giây kể từ thời điểm bắt đầu sự kiện.
 - Macro-F1 và confusion matrix; chia tập theo sự kiện, không chia ngẫu nhiên theo từng dòng cảm biến.
@@ -129,7 +131,7 @@ Draft [Data API Contract v1](Data_API_Contract.md) quy định:
 
 Các module dùng [fixture và schema chung](../contracts/README.md) để phát triển song song. Firmware và backend cần chuyển topic, schema và mã nhãn theo mục chuyển đổi trong contract. [Phân công thư mục](TEAM_WORKFLOW.md) xác định người phụ trách từng giao diện.
 
-Contract v1, schema JSON, fixture, backend và pipeline ML đã thống nhất chuyển sang Nova SDS011: dùng `sensor_flags.sds011` và chỉ giữ hai kênh bụi `pm25`, `pm10` (loại bỏ `pm1` và 6 kênh `particles_gt_*`).
+Draft v1, fixture, backend và ML dùng các cờ `sensor_flags.sds011`, `sensor_flags.sgp40` và `sensor_flags.scd40`. Bước tích hợp phần cứng cần chuyển firmware prototype sang cấu hình này. Xem [quy ước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
 
 ## 9. Ràng buộc và an toàn
 

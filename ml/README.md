@@ -6,6 +6,8 @@ Giữ pipeline tính đặc trưng dùng chung cho huấn luyện và suy luận
 
 Nhóm đã chọn Nova SDS011 cho hai kênh PM2.5 và PM10. Schema v1, fixture chung, bộ đọc ML-01 và bộ replay giả lập đều đã đồng bộ sang cờ cảm biến `sensor_flags.sds011` và chỉ giữ hai kênh bụi `pm25`, `pm10` (không còn `pm1` và `particles_gt_*`). Xem [contract v1](../contracts/README.md).
 
+SGP40 cung cấp `voc_raw` với cờ `sensor_flags.sgp40`. Dùng `voc_raw` và `voc_raw_delta` cho kênh khí. Contract v1, fixture và snapshot hiện hành đã bỏ các trường NOx.
+
 ## ML-01 · Đọc và làm sạch readings
 
 Chạy từ thư mục gốc bằng Python 3.11 trở lên, chỉ dùng thư viện chuẩn:

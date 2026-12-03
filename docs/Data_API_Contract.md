@@ -12,10 +12,12 @@
 - Timestamp dùng ISO 8601 UTC với hậu tố `Z`, theo `YYYY-MM-DDTHH:MM:SSZ` hoặc `YYYY-MM-DDTHH:MM:SS.sssZ`. Dashboard hiển thị theo `Asia/Ho_Chi_Minh`. Ngày theo lịch như `week_start` dùng `YYYY-MM-DD`.
 - `home_id`, `room_id`, `node_id` là mã định danh ẩn danh. ID và `model_version` dài 1–64 ký tự, dùng chữ ASCII, số, gạch ngang hoặc gạch dưới. Dữ liệu chia sẻ chỉ dùng mã ẩn danh.
 - Giá trị thiếu hoặc lỗi cảm biến dùng `null`, không thay bằng 0. Backend không tự suy diễn giá trị thiếu.
-- Telemetry và status MQTT mang `schema_version: "1.0"`. API JSON xác định phiên bản qua đường dẫn. Thay đổi không tương thích cần phiên bản giao diện mới và cập nhật fixture cùng lúc.
+- Telemetry và status MQTT mang `schema_version: "1.0"`. API JSON xác định phiên bản qua đường dẫn. Bản draft hiện hành dùng cấu hình SDS011 + SGP40 + SCD40. Các module cập nhật đồng bộ schema và fixture trong giai đoạn draft. Sau khi chốt contract, thay đổi không tương thích cần phiên bản giao diện mới.
 - Các trường trong schema bắt buộc có mặt trừ trường được ghi rõ là tùy chọn. Kiểu `null` cho phép gửi giá trị rỗng. Số phải hữu hạn, boolean là kiểu riêng.
 
 ### 1.2. Sensor reading — bản ghi mỗi giây (F1, F2)
+
+Bảng và ví dụ dưới đây mô tả payload v1 cho Nova SDS011, SGP40 và SCD40.
 
 | Trường | Kiểu | Đơn vị / ý nghĩa |
 |---|---|---|
@@ -28,13 +30,13 @@
 | uptime_ms | integer | Mili giây đơn điệu kể từ lúc khởi động, không quay về 0 trong cùng boot |
 | timestamp | string/null | Thời điểm tạo bản ghi theo UTC. Null khi `time_synced=false` |
 | pm25, pm10 | number/null | µg/m³, Nova SDS011 |
-| voc_raw, nox_raw | integer/null | Tín hiệu thô (ticks), SGP41; không phải ppm/ppb |
+| voc_raw | integer/null | Tín hiệu VOC thô của SGP40, đơn vị ticks |
 | co2 | number/null | ppm, SCD40 |
 | temperature | number/null | °C |
 | humidity | number/null | %RH |
 | scd40_sample_at | string/null | Thời điểm mẫu SCD40 gần nhất |
 | time_synced | boolean | Trạng thái đồng bộ thời gian |
-| sensor_flags | object | `sds011`, `sgp41`, `scd40`, mỗi trường là `ok`, `warming_up`, `stale` hoặc `error` |
+| sensor_flags | object | `sds011`, `sgp40`, `scd40`, mỗi trường là `ok`, `warming_up`, `stale` hoặc `error` |
 
 Ví dụ payload:
 
@@ -51,13 +53,12 @@ Ví dụ payload:
   "pm25": 12,
   "pm10": 18,
   "voc_raw": 25000,
-  "nox_raw": 14000,
   "co2": 650,
   "temperature": 25.4,
   "humidity": 62.1,
   "scd40_sample_at": "2026-11-26T00:59:57.000Z",
   "time_synced": true,
-  "sensor_flags": {"sds011": "ok", "sgp41": "ok", "scd40": "ok"}
+  "sensor_flags": {"sds011": "ok", "sgp40": "ok", "scd40": "ok"}
 }
 ```
 
@@ -65,7 +66,7 @@ Lưu ý: chu kỳ gửi gói 1 giây không có nghĩa tất cả cảm biến �
 
 Mỗi sensor có trạng thái `ok` cho mẫu dùng được, `warming_up` trong lúc khởi động/conditioning, `stale` khi mẫu cuối đã quá hạn và `error` khi đọc lỗi. Với trạng thái khác `ok`, đặt tất cả giá trị của sensor đó về `null`, kể cả `scd40_sample_at` nếu áp dụng. SCD40 ở trạng thái `ok` có thể lặp mẫu và giữ nguyên `scd40_sample_at`. Mốc này phải có khi SCD40 và giờ đều hợp lệ, đồng thời không muộn hơn `timestamp`. Khi chưa đồng bộ, cả hai timestamp đều null và vẫn có thể giữ các giá trị đo hợp lệ.
 
-Ngưỡng tuổi mẫu ban đầu dựa trên prototype. SDS011 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP41 dùng giá trị của lần đọc hiện tại sau khi kết thúc conditioning. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
+Ngưỡng tuổi mẫu ban đầu dựa trên prototype. SDS011 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP40 dùng VOC của lần đọc hiện tại khi cảm biến sẵn sàng và kiểm tra CRC thành công. Nếu `sensor_flags.sgp40` khác `ok`, đặt `voc_raw: null`. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
 
 Backend thêm `received_at` khi lưu, giữ riêng gói chưa đồng bộ để chẩn đoán hoặc hiệu chỉnh có căn cứ. Dữ liệu này nằm ngoài API readings và đầu vào ML cho tới khi có timestamp hiệu chỉnh. Giữ bản gốc và ghi nguồn gốc hiệu chỉnh. Khóa chống trùng `(node_id, boot_id, seq)`. Giao lại payload giống nhau là no-op. Cùng khóa nhưng khác payload giữ bản đầu và ghi xung đột. Mẫu đến muộn có thể vào lịch sử và sửa bộ đếm mất gói. Dự đoán realtime đã xuất được giữ nguyên.
 
@@ -104,7 +105,7 @@ Các khóa trong `context` là tùy chọn. `occupancy` là số nguyên không 
 | features | object/null | Snapshot đặc trưng mới nhất, hoặc null khi chưa tính |
 | predictions | array[object] | Kết quả theo từng mốc quan sát |
 
-Đặc trưng phiên bản `features_v1`: `pm25_peak`, `pm25_delta`, `pm25_slope`, `pm10_peak`, `pm25_pm10_ratio`, `voc_raw_delta`, `nox_raw_delta`, `co2_delta`, `temperature_delta`, `humidity_delta`, `duration_s`, `valid_sample_ratio`. `peak` là giá trị lớn nhất trong cửa sổ. `delta` lấy giá trị hợp lệ cuối trừ mức nền có trước sự kiện, cùng đơn vị với số đo. `pm25_pm10_ratio` lấy tỷ lệ hai đỉnh. `pm25_slope` là độ dốc hồi quy tuyến tính của PM2.5 theo thời gian (µg/m³/giây). `valid_sample_ratio` lấy số slot 1 giây có PM2.5 hợp lệ chia số slot kỳ vọng trong cửa sổ. Trả `null` khi thiếu dữ liệu hoặc mẫu số bằng 0. Thành ghi cách chọn mức nền và làm tròn slot trong `ml/` khi triển khai, dùng cùng cách tính lúc huấn luyện và suy luận.
+Đặc trưng phiên bản `features_v1`: `pm25_peak`, `pm25_delta`, `pm25_slope`, `pm10_peak`, `pm25_pm10_ratio`, `voc_raw_delta`, `co2_delta`, `temperature_delta`, `humidity_delta`, `duration_s`, `valid_sample_ratio`. `peak` là giá trị lớn nhất trong cửa sổ. `delta` lấy giá trị hợp lệ cuối trừ mức nền có trước sự kiện, cùng đơn vị với số đo. `pm25_pm10_ratio` lấy tỷ lệ hai đỉnh. `pm25_slope` là độ dốc hồi quy tuyến tính của PM2.5 theo thời gian (µg/m³/giây). `valid_sample_ratio` lấy số slot 1 giây có PM2.5 hợp lệ chia số slot kỳ vọng trong cửa sổ. Trả `null` khi thiếu dữ liệu hoặc mẫu số bằng 0. Thành ghi cách chọn mức nền và làm tròn slot trong `ml/` khi triển khai, dùng cùng cách tính lúc huấn luyện và suy luận.
 
 Snapshot `features` gồm `as_of` và `values`. `values` chứa các khóa `features_v1` ở trên, với số hoặc null. `duration_s` trong snapshot sớm là thời gian đã quan sát, tính từ `start_at` tới `as_of`. API trả `end_at=null` khi `ongoing`, và `end_at >= detected_at` khi `closed`.
 
@@ -282,6 +283,8 @@ Xem [phân công thư mục và ranh giới bàn giao](TEAM_WORKFLOW.md) và [sc
 ## 5. Chuyển từ prototype hiện tại
 
 - Firmware và MQTT ingest chuyển cùng lượt từ `indoor/...` sang `iot/v1/...` và chuyển status chuỗi sang JSON. Trong lab có thể chạy riêng phiên cũ và phiên v1 bằng topic riêng.
-- Gói cũ dùng `schema=1`, `ts` Unix giây, `ntp_synced`, `scd_age_ms`, `pm1` và mảng sáu số đếm. Firmware v1 (dùng Nova SDS011) chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at`, `sensor_flags.sds011` và chỉ gửi hai kênh bụi `pm25`, `pm10`. Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Kiểm tra mã node duy nhất toàn hệ thống trước khi dùng khóa chống trùng mới.
+- Gói prototype dùng `schema=1`, `ts` Unix giây, `ntp_synced` và `scd_age_ms`. Firmware v1 chuyển sang `schema_version`, `timestamp`, `time_synced`, `scd40_sample_at` và các cờ chất lượng ở mục 1.2. Chỉ suy ra thời gian SCD40 từ tuổi mẫu nếu đã có UTC hợp lệ. Dữ liệu mới bỏ PM1 và số đếm hạt.
+- SGP40 phát `voc_raw` với `sensor_flags.sgp40`. Payload v1 mới bỏ `nox_raw` và `features_v1` bỏ `nox_raw_delta`. Gói gửi mới có khóa cảm biến SGP41 hoặc trường NOx bị từ chối.
+- Khi đọc dữ liệu SQLite đã lưu theo cấu hình SDS011 + SGP41, API và export biểu diễn cờ VOC cũ qua khóa `sgp40` và bỏ NOx khỏi đầu ra. Đây là phép chuyển định dạng, nguồn của VOC lịch sử vẫn là SGP41. Cột và JSON lịch sử trong SQLite lưu nguyên dữ liệu gốc.
 - Backend tạo `/api/v1/...` song song với API demo. Mã nhãn cũ `mosquito_coil`, `crowded`, `outdoor` lần lượt đổi thành `mosquito_incense`, `occupied_room`, `outdoor_inflow`. Khi chuyển nhãn đã có, giữ nguồn gốc và xử lý `room_id` thiếu bằng quy tắc có thể kiểm chứng.
 - [Hướng dẫn prototype](DEVELOPMENT.md) mô tả lệnh và giao diện đang chạy. Mốc tích hợp đầu là một reading v1 đi từ firmware hoặc fixture qua MQTT, lưu đúng một lần và xuất hiện ở `GET /api/v1/readings`.

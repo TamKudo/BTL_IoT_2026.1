@@ -48,9 +48,17 @@ def _event_base_dict(row: sqlite3.Row) -> dict[str, Any]:
     return {**{c: row[c] for c in _EVENT_SCALAR_COLS}, 'label_ids': json.loads(row['label_ids_json'])}
 
 
+def _stored_features(features_json: str | None) -> dict[str, Any] | None:
+    if features_json is None:
+        return None
+    features = json.loads(features_json)
+    features['values'].pop('nox_raw_delta', None)
+    return features
+
+
 def _row_to_prediction(row: sqlite3.Row) -> PredictionOut:
     data: dict[str, Any] = {c: row[c] for c in _PRED_SCALAR_COLS}
-    data['features'] = json.loads(row['features_json'])
+    data['features'] = _stored_features(row['features_json'])
     if row['method'] == 'llm':
         data['explanation'] = row['explanation']
         data['follow_up_question'] = row['follow_up_question']
@@ -138,9 +146,7 @@ def patch_event(
         if row['status'] == 'closed':
             if payload.status == 'ongoing':
                 raise AppError('CONFLICT', 'Không thể mở lại sự kiện đã đóng')
-            stored_feat_json, _ = _normalize_features_json(
-                json.loads(row['features_json']) if row['features_json'] is not None else None
-            )
+            stored_feat_json, _ = _normalize_features_json(_stored_features(row['features_json']))
             if norm_end == row['end_at'] and next_feat_json == stored_feat_json:
                 return EventPatchedOut(event_id=event_id, status='closed')
             raise AppError('CONFLICT', 'Sự kiện đã đóng, không thể cập nhật với dữ liệu khác bản đã lưu')
@@ -248,7 +254,7 @@ def get_event_detail(db: Database, token: TokenInfo, event_id: str) -> EventOut:
 
     return EventOut.model_validate({
         **_event_base_dict(row),
-        'features': json.loads(row['features_json']) if row['features_json'] is not None else None,
+        'features': _stored_features(row['features_json']),
         'predictions': [_row_to_prediction(p).model_dump(mode='json') for p in pred_rows],
     })
 
