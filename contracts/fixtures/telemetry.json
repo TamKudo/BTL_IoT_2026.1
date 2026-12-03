@@ -11,13 +11,12 @@
     "pm25": 12,
     "pm10": 18,
     "voc_raw": 25000,
-    "nox_raw": 14000,
     "co2": 650,
     "temperature": 25.4,
     "humidity": 62.1,
     "scd40_sample_at": "2026-11-26T00:59:57.000Z",
     "time_synced": true,
-    "sensor_flags": {"sds011":"ok","sgp41":"ok","scd40":"ok"}
+    "sensor_flags": {"sds011":"ok","sgp40":"ok","scd40":"ok"}
   },
   "duplicate": {
     "schema_version": "1.0",
@@ -31,13 +30,12 @@
     "pm25": 12,
     "pm10": 18,
     "voc_raw": 25000,
-    "nox_raw": 14000,
     "co2": 650,
     "temperature": 25.4,
     "humidity": 62.1,
     "scd40_sample_at": "2026-11-26T00:59:57.000Z",
     "time_synced": true,
-    "sensor_flags": {"sds011":"ok","sgp41":"ok","scd40":"ok"}
+    "sensor_flags": {"sds011":"ok","sgp40":"ok","scd40":"ok"}
   },
   "sensor_unavailable": {
     "schema_version": "1.0",
@@ -51,13 +49,12 @@
     "pm25": null,
     "pm10": null,
     "voc_raw": null,
-    "nox_raw": null,
     "co2": null,
     "temperature": null,
     "humidity": null,
     "scd40_sample_at": null,
     "time_synced": true,
-    "sensor_flags": {"sds011":"error","sgp41":"warming_up","scd40":"stale"}
+    "sensor_flags": {"sds011":"error","sgp40":"warming_up","scd40":"stale"}
   },
   "unsynced": {
     "schema_version": "1.0",
@@ -71,13 +68,12 @@
     "pm25": 12,
     "pm10": 18,
     "voc_raw": 25000,
-    "nox_raw": 14000,
     "co2": 650,
     "temperature": 25.4,
     "humidity": 62.1,
     "scd40_sample_at": null,
     "time_synced": false,
-    "sensor_flags": {"sds011":"ok","sgp41":"ok","scd40":"ok"}
+    "sensor_flags": {"sds011":"ok","sgp40":"ok","scd40":"ok"}
   },
   "reboot": {
     "schema_version": "1.0",
@@ -91,13 +87,12 @@
     "pm25": 12,
     "pm10": 18,
     "voc_raw": 25000,
-    "nox_raw": 14000,
     "co2": 650,
     "temperature": 25.4,
     "humidity": 62.1,
     "scd40_sample_at": "2026-11-26T01:00:10.000Z",
     "time_synced": true,
-    "sensor_flags": {"sds011":"ok","sgp41":"ok","scd40":"ok"}
+    "sensor_flags": {"sds011":"ok","sgp40":"ok","scd40":"ok"}
   },
   "status_online": {"schema_version":"1.0","home_id":"H01","node_id":"N01","boot_id":"B001","online":true},
   "status_lwt": {"schema_version":"1.0","home_id":"H01","node_id":"N01","boot_id":"B001","online":false}
