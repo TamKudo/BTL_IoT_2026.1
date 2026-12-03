@@ -191,3 +191,66 @@ footer {
   color: #7d4e00;
   font-size: 12px;
 }
+
+.controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.controls select,
+.controls input,
+.controls button {
+  border: 1px solid #d0d7de;
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+.controls button.active {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+
+.chart {
+  margin: 0 0 8px;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 8px 8px 0;
+}
+
+.chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart .axis {
+  font-size: 11px;
+  fill: #59636e;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0.6;
+  vertical-align: -1px;
+}
