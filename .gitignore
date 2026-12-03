@@ -13,6 +13,7 @@ __pycache__/
 
 # Machine-specific notes and editor settings
 local/
+exports/
 *.local.md
 .vscode/settings.json
 .vscode/launch.json
