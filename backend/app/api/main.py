@@ -23,7 +23,7 @@ from backend.app.core.errors import AppError, ErrorCode
 from backend.app.core.logging_utils import get_logger, setup_logging
 from backend.app.core.responses import error_response, ok
 from backend.app.schemas import ReadingOut
-from backend.app.services.llm_review import LlmReviewerFn
+from backend.app.services.llm_review import LlmReviewerFn, resolve_llm_reviewer
 from backend.app.workers.mqtt_client import MqttWorker
 
 logger = get_logger('api')
@@ -101,11 +101,21 @@ def create_app(
     if resolved_worker is None and resolved_settings.mqtt_enabled:
         resolved_worker = MqttWorker(resolved_settings, resolved_db, on_reading=on_reading)
 
+    resolved_reviewer = (
+        llm_reviewer if llm_reviewer is not None else resolve_llm_reviewer(resolved_settings.llm_review_mode)
+    )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if resolved_worker is not None:
             resolved_worker.start()
-        logger.info('Backend API started db=%s mqtt=%s', resolved_settings.db_path, resolved_worker is not None)
+        logger.info(
+            'Backend API started db=%s mqtt=%s llm_mode=%s llm_ready=%s',
+            resolved_settings.db_path,
+            resolved_worker is not None,
+            resolved_settings.llm_review_mode,
+            resolved_reviewer is not None,
+        )
         try:
             yield
         finally:
@@ -119,7 +129,7 @@ def create_app(
     app.state.settings = resolved_settings
     app.state.db = resolved_db
     app.state.clock = clock
-    app.state.llm_reviewer = llm_reviewer
+    app.state.llm_reviewer = resolved_reviewer
     app.state.mqtt_worker = resolved_worker
 
     if resolved_settings.cors_origins:

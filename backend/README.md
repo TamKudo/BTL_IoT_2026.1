@@ -87,6 +87,10 @@ uvicorn backend.app.api.main:create_app --factory --reload
   - Bấm nút **Authorize** góc trên bên phải, nhập:
     - `dev-home-h01` để test toàn bộ `/api/v1/*` của hộ `H01` (Dashboard / Frontend).
     - `dev-service` để test nhóm `/internal/v1/*` (ML / LLM).
+- **Bật LLM Review cục bộ (`LLM_REVIEW_MODE` trong `.env`):**
+  - `off` *(mặc định)*: chưa gắn reviewer, `POST /internal/v1/llm/review` trả `503 SERVICE_UNAVAILABLE` và giữ nguyên ML gốc.
+  - `mock`: tự động gắn `llm.mock_reviewer.mock_review` của Phúc vào `app.state.llm_reviewer` (timeout `LLM_TIMEOUT_S=10` giây, ẩn danh hóa trước khi gọi).
+  - `real`: tự động tải `llm.reviewer.review` khi Phúc hoàn thiện L3 (nếu chưa có module thì tự fallback về `503` an toàn, không làm sập server).
 
 ### Bước 3 — Bắn thử gói MQTT v1 qua Mosquitto thật *(ESP32 giả lập)*
 Mở terminal mới tại thư mục gốc repo:

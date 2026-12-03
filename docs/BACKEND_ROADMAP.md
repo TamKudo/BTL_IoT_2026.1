@@ -50,12 +50,17 @@
 
 ## 4. Kế hoạch Tuần 3 — Tích hợp toàn hệ thống & Chuẩn bị bảo vệ
 
-- [ ] **Chặng 9 — Nối `llm/` của Phúc & Luồng xác nhận qua Telegram Bot (F6 + F7):**
-  - Nối hàm review của Phúc (`llm/`) vào `app.state.llm_reviewer` trong `backend/app/api/main.py` (timeout 10s, fallback `503` giữ nguyên dự đoán ML gốc, ẩn danh hoàn toàn trước khi gửi LLM).
-  - Nối hàm diễn đạt khuyến nghị báo cáo tuần của Phúc vào `backend/reports/weekly_calculator.py`.
-  - Nâng cấp `backend/bot/`:
-    - Cơ chế đẩy câu hỏi `follow_up_question` tới đúng hộ/phòng trên Telegram kèm các nút trả lời nhanh.
-    - Xử lý callback nút trả lời → gọi `POST /api/v1/predictions/{prediction_id}/confirmation` (kèm `Idempotency-Key`) và phản hồi xác nhận cho người dùng.
+- [x] **Chặng 9A — Gắn cấu hình `LLM_REVIEW_MODE` & nối `llm/` vào `create_app()`:**
+  - Thêm `LLM_REVIEW_MODE=off|mock|real` trong `backend/app/core/config.py` + `.env.example` và hàm `resolve_llm_reviewer()` trong `backend/app/services/llm_review.py` gắn tự động vào `app.state.llm_reviewer` (giữ timeout `LLM_TIMEOUT_S`, ẩn danh hóa và fallback `503` an toàn).
+  - Bật `LLM_REVIEW_MODE=mock` để nối ngay `llm.mock_reviewer.mock_review` của Phúc; khi Phúc hoàn thiện `llm/reviewer.py` (`review(payload)`), chuyển `LLM_REVIEW_MODE=real` là chạy ngay.
+  - Kiểm thử đầy đủ trong `backend/tests/test_llm_wiring.py`.
+- [x] **Chặng 9B — Nâng cấp Telegram Bot (`backend/bot/`) cho luồng hỏi & xác nhận LLM:**
+  - Tạo `backend/bot/confirmations.py` (`FollowUpTracker`, phân loại 3 dạng câu hỏi số người / Có-Không / chọn nguồn, nút bấm gọn trong giới hạn 64 byte của Telegram) và nối `on_tick` vào `TelegramPoller`.
+  - Hỗ trợ tự động đẩy `follow_up_question` mới tới đúng hộ/phòng, lệnh `/questions` xem câu hỏi chờ, nút khoảng (`1-3`, `4-6`, `7-10`, `>10`), nhập số nguyên cụ thể (`⌨️ Nhập số cụ thể`), `Idempotency-Key` và xử lý `409 CONFLICT` đa thành viên.
+  - Kiểm thử đầy đủ trong `backend/tests/test_bot_confirmations.py`.
+- [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 & F7 để nối bản thật:**
+  - Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py`) của Phúc.
+  - Nối hàm diễn đạt khuyến nghị báo cáo tuần (`recommendations`) của Phúc vào `backend/reports/weekly_calculator.py`.
 - [ ] **Chặng 10 — Nối `ml/` của Thành vào luồng MQTT realtime & Bàn giao dataset thật (F4 + F5):**
   - Nối detector, bộ trích 11 đặc trưng `features_v1` và classifier (`rule`/`rf`/`xgb`) của Thành vào callback `on_reading` của `MqttWorker` (chỉ nhận mẫu `time_synced=1` tăng dần theo `node_id`, không chặn ingest khi ML chậm/lỗi).
   - Tự động điều phối vòng đời sự kiện: `create_event` → `patch_event` → `create_prediction` (tại các mốc 30s / 60s / 120s / final khi đóng) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` và chuyển `follow_up_question` sang Bot nếu có.
