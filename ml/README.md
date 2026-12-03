@@ -6,6 +6,8 @@ Giữ pipeline tính đặc trưng dùng chung cho huấn luyện và suy luận
 
 Nhóm đã chọn Nova SDS011 cho hai kênh PM2.5 và PM10. Xây dựng đặc trưng bụi từ hai kênh này. Với readings từ SDS011, `pm1` và `particles_gt_*` là `null` nếu các trường đó còn xuất hiện trong dữ liệu. Fixture chung và bộ replay giả lập hiện dùng cờ cảm biến PMS5003 của [contract v1](../contracts/README.md).
 
+SGP40 chỉ cung cấp `voc_raw`. Bỏ NOx khỏi tập đặc trưng dùng để huấn luyện và suy luận cho cấu hình mới. Khi đọc hoặc xuất theo v1, giữ `nox_raw` và `nox_raw_delta` là `null` cho dữ liệu SGP40. Giá trị NOx trong fixture là mẫu giả lập của cấu hình SGP41.
+
 ## ML-01 · Đọc và làm sạch readings
 
 Chạy từ thư mục gốc bằng Python 3.11 trở lên, chỉ dùng thư viện chuẩn:
