@@ -35,18 +35,35 @@ from llm.mock_reviewer import mock_review
 app = create_app(llm_reviewer=mock_review)
 ```
 
+## Prompt (L2)
+
+`llm/prompt.py` dựng prompt tiếng Việt, không phụ thuộc nhà cung cấp:
+
+- `build_messages(payload)` trả `[{"role": "system", ...}, {"role": "user", ...}]`. System prompt gồm mã nhãn kèm phạm vi theo mục 3 của contract, ý nghĩa và đơn vị của 11 đặc trưng `features_v1`, ngữ cảnh người dùng và 9 quy tắc (chỉ chọn mã hợp lệ, thiếu bằng chứng thì `unknown`, `null` là thiếu dữ liệu, không thêm số liệu, không nói về sức khỏe, chỉ trả JSON).
+- User message là payload đã ẩn danh dạng JSON. Nếu payload còn `event_id`, `home_id`, `node_id`, `room_id` hay `chat_id` thì báo lỗi, không gửi.
+- `RESPONSE_JSON_SCHEMA` là schema 4 trường LLM phải trả (`source_label`, `decision_status`, `explanation` ≤ 300 ký tự, `follow_up_question` ≤ 150 ký tự hoặc null). `model_version` do code gắn, không để LLM tự đặt.
+- Phần "dấu hiệu thường gặp" của từng nhãn là gợi ý ban đầu, chưa đối chiếu dữ liệu thật; cần cập nhật khi Thành có kết quả phân tích.
+
+Mã nhãn dùng chung nằm ở `llm/labels.py` để reviewer giả lập và prompt không lệch nhau.
+
+Xem prompt:
+
+```powershell
+python -c "from llm.prompt import build_system_prompt; print(build_system_prompt())"
+```
+
 ## Kiểm thử
 
 ```powershell
-python -m unittest tests.test_llm_mock_reviewer -v
+python -m unittest tests.test_llm_mock_reviewer tests.test_llm_prompt -v
 ```
 
-Test gồm khớp fixture chung, đầu ra hợp lệ theo schema backend cho cả 7 lớp chính, không chứa ID nội bộ, và một vòng HTTP thật qua `/internal/v1/llm/review`.
+Test prompt kiểm tra danh sách đặc trưng, ngữ cảnh và mã nhãn khớp với schema backend và contract, prompt không chứa ID nội bộ, và đầu ra của fixture lẫn reviewer giả lập đều đúng schema. Test reviewer giả lập gồm khớp fixture chung, đầu ra hợp lệ theo schema backend cho cả 7 lớp chính, không chứa ID nội bộ, và một vòng HTTP thật qua `/internal/v1/llm/review`.
 
 ## Tiến độ
 
 - [x] L1 Reviewer giả lập
-- [ ] L2 Prompt tiếng Việt
+- [x] L2 Prompt tiếng Việt
 - [ ] L3 Gọi nhà cung cấp LLM thật, kiểm tra đầu ra
 - [ ] L4 Nối vào backend khi khởi động
 - [ ] L5 Script chạy review cho một sự kiện

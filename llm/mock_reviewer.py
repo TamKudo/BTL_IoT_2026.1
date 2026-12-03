@@ -17,25 +17,12 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from llm.labels import ALLOWED_LABELS, LABEL_NAMES
+
 MODEL_VERSION = 'mock-review-v1'
 MIN_VALID_SAMPLE_RATIO = 0.8
 NOT_ENOUGH_INFO = 'Chưa đủ thông tin để xác nhận nguồn.'
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / 'contracts' / 'fixtures' / 'event_flow.json'
-
-# Tên hiển thị theo mục 3 của docs/Data_API_Contract.md. Không có `background`:
-# review chỉ áp dụng cho sự kiện đã phát hiện.
-LABEL_NAMES = {
-    'incense': 'thắp hương',
-    'frying': 'chiên xào',
-    'boiling': 'nấu canh / luộc',
-    'mosquito_incense': 'hương muỗi',
-    'cleaning': 'hóa chất tẩy rửa',
-    'occupied_room': 'đông người / bí phòng',
-    'outdoor_inflow': 'ô nhiễm ngoài trời tràn vào',
-    'unknown': 'không xác định',
-    'mixed': 'nhiều nguồn đồng thời',
-}
-ALLOWED_LABELS = frozenset(LABEL_NAMES)
 
 # Câu hỏi xác nhận gửi qua Bot khi thiếu ngữ cảnh cho nhãn ứng viên cao nhất.
 FOLLOW_UP_QUESTIONS = {

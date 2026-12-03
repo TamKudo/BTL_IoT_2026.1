@@ -22,11 +22,14 @@ Mở `http://localhost:5173`. Muốn đọc backend thật thì chạy backend t
 | `VITE_API_TOKEN` | trống | Token hộ demo; trống thì dùng mock |
 | `VITE_HOME_ID` | `H01` | Hộ hiển thị |
 | `VITE_USE_MOCK` | `false` | `true` để dùng fixture |
-| `VITE_POLL_MS` | `5000` | Chu kỳ polling, dùng từ D2 |
+| `VITE_POLL_MS` | `5000` | Chu kỳ gọi lại API của tab Tổng quan (ms) |
 
 `.env.local` đã được Git bỏ qua; không commit token.
 
 ## Kiểm thử
+
+Trạng thái Online/Offline lấy nguyên từ backend: backend tự chuyển Offline khi nhận LWT hoặc sau 30 giây không có telemetry. Dashboard gọi lại mỗi 5 giây, nên sau khi rút điện ESP32 thẻ chuyển Offline trong khoảng 30–35 giây.
+
 
 ```powershell
 npm test
@@ -41,12 +44,16 @@ npm run build
 | `src/api/mock.js` | API giả lập từ fixture, cùng chữ ký và cùng mã lỗi với API thật (`NOT_FOUND`, `NO_REPORT`) |
 | `src/api/errors.js` | `ApiError` và câu thông báo lỗi tiếng Việt |
 | `src/lib/format.js` | `null` → "—", giờ Việt Nam, tên nhãn tiếng Việt, đơn vị, confidence, tuần bắt đầu thứ Hai |
-| `src/App.jsx` | Khung tab; D1 có tab "Kiểm tra kết nối" hiện trạng thái và số đo mới nhất của từng nút |
+| `src/App.jsx` | Khung tab; tab mặc định là Tổng quan |
+| `src/components/Overview.jsx` | Tab Tổng quan: gọi lại trạng thái và số đo mới nhất mỗi `VITE_POLL_MS`, nút "Làm mới", giữ số liệu cũ kèm cảnh báo khi mất backend |
+| `src/components/NodeCard.jsx` | Thẻ một nút: Online/Offline theo backend, cờ 3 cảm biến (SDS011, SGP40, SCD40), 6 ô số đo, nhắc khi số đo cũ hơn 30 giây hoặc chưa đồng bộ giờ |
+| `src/lib/poller.js`, `src/lib/usePolling.js` | Gọi lặp không chồng lệnh (đếm chu kỳ từ lúc lượt trước xong), bỏ kết quả của lượt đã hủy |
+| `src/lib/nodeHealth.js` | Diễn giải trạng thái nút và cờ cảm biến thành chữ + màu |
 
 ## Tiến độ
 
 - [x] D1 Khung, lớp gọi API, mock, hàm định dạng
-- [ ] D2 Tổng quan (polling trạng thái và số đo mới nhất)
+- [x] D2 Tổng quan (polling trạng thái và số đo mới nhất)
 - [ ] D3 Lịch sử (biểu đồ, vùng nhãn và sự kiện)
 - [ ] D4 Sự kiện (dự đoán 30/60/120 giây, giải thích LLM, xác nhận)
 - [ ] D5 Báo cáo tuần

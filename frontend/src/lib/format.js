@@ -17,15 +17,20 @@ export const SOURCE_LABELS = {
   mixed: 'Nhiều nguồn đồng thời',
 };
 
-// Các kênh đo trong telemetry v1 (SDS011 + SGP41 + SCD40).
+// Các kênh đo trong telemetry v1 (SDS011 + SGP40 + SCD40), kèm cảm biến tạo ra kênh đó.
 export const MEASUREMENTS = [
-  { key: 'pm25', name: 'PM2.5', unit: 'µg/m³', digits: 0 },
-  { key: 'pm10', name: 'PM10', unit: 'µg/m³', digits: 0 },
-  { key: 'voc_raw', name: 'VOC raw', unit: 'ticks', digits: 0 },
-  { key: 'nox_raw', name: 'NOx raw', unit: 'ticks', digits: 0 },
-  { key: 'co2', name: 'CO₂', unit: 'ppm', digits: 0 },
-  { key: 'temperature', name: 'Nhiệt độ', unit: '°C', digits: 1 },
-  { key: 'humidity', name: 'Độ ẩm', unit: '%RH', digits: 1 },
+  { key: 'pm25', name: 'PM2.5', unit: 'µg/m³', digits: 0, sensor: 'sds011' },
+  { key: 'pm10', name: 'PM10', unit: 'µg/m³', digits: 0, sensor: 'sds011' },
+  { key: 'voc_raw', name: 'VOC raw', unit: 'ticks', digits: 0, sensor: 'sgp40' },
+  { key: 'co2', name: 'CO₂', unit: 'ppm', digits: 0, sensor: 'scd40' },
+  { key: 'temperature', name: 'Nhiệt độ', unit: '°C', digits: 1, sensor: 'scd40' },
+  { key: 'humidity', name: 'Độ ẩm', unit: '%RH', digits: 1, sensor: 'scd40' },
+];
+
+export const SENSORS = [
+  { key: 'sds011', name: 'SDS011' },
+  { key: 'sgp40', name: 'SGP40' },
+  { key: 'scd40', name: 'SCD40' },
 ];
 
 const SENSOR_FLAG_TEXT = {
@@ -112,6 +117,23 @@ export function formatVnTime(iso, { seconds = false, date = true } = {}) {
   const p = vnParts(parsed);
   const time = seconds ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
   return date ? `${p.day}/${p.month}/${p.year} ${time}` : time;
+}
+
+// Số giây từ `iso` tới `now`; null nếu thời điểm không hợp lệ.
+export function secondsSince(iso, now = new Date()) {
+  const parsed = parseUtc(iso);
+  if (!parsed) return null;
+  return Math.max(0, Math.floor((now.getTime() - parsed.getTime()) / 1000));
+}
+
+// "5 giây trước", "3 phút trước", "2 giờ trước"; từ 1 ngày trở lên in ngày giờ đầy đủ.
+export function formatAgo(iso, now = new Date()) {
+  const s = secondsSince(iso, now);
+  if (s === null) return EMPTY;
+  if (s < 60) return `${s} giây trước`;
+  if (s < 3600) return `${Math.floor(s / 60)} phút trước`;
+  if (s < 86400) return `${Math.floor(s / 3600)} giờ trước`;
+  return formatVnTime(iso);
 }
 
 export function formatDuration(totalSeconds) {

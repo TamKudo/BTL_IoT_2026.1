@@ -10,7 +10,7 @@ describe('createMockApi', () => {
     expect(nodes.truncated).toBe(false);
 
     const status = await api.getNodeStatus('N01');
-    expect(status.sensor_flags).toEqual({ sds011: 'ok', sgp41: 'ok', scd40: 'ok' });
+    expect(status.sensor_flags).toEqual({ sds011: 'ok', sgp40: 'ok', scd40: 'ok' });
 
     const latest = await api.getLatest('N01');
     expect(latest).toHaveProperty('pm25');
