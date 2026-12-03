@@ -34,14 +34,14 @@
 
 ## 3. Phần còn lại của Tuần 2 — Chặng 8 (Báo cáo tuần & Kiểm thử tích hợp v1)
 
-- [ ] **Chặng 8A — Bộ tính báo cáo tuần (`backend/reports/weekly_calculator.py`):**
+- [x] **Chặng 8A — Bộ tính báo cáo tuần (`backend/reports/weekly_calculator.py`):**
   - Ranh giới tuần địa phương `Asia/Ho_Chi_Minh` (Thứ Hai `00:00` → Thứ Hai kế tiếp `00:00`), đổi sang khoảng UTC `[week_start_utc, week_end_utc)`.
   - Chọn 1 node tham chiếu (`is_reference = 1`) cho mỗi phòng.
   - Chuẩn hóa 1 Hz trên mẫu `time_synced = 1 AND pm25 IS NOT NULL`; tính `coverage_ratio = valid_pm25_seconds / expected_seconds` (`null` nếu chưa khai báo lịch).
-  - Gán nhãn sự kiện theo dự đoán ML/rule cuối (`method IN ('rule', 'rf', 'xgb')`, không dùng `llm`, thiếu → `unknown`); giây có ≥ 2 nguồn chồng lấn dồn vào `mixed`; tính `duration_s`, `pm25_integral_ug_min_m3 = sum(pm25 / 60)`, `event_count`, `unclassified_duration_s`.
+  - Gán nhãn sự kiện theo dự đoán ML/rule cuối (`method IN ('rule', 'rf', 'xgb')`, không dùng `llm`, thiếu → `unknown`); giây có ≥ 2 nguồn chồng lấn dồn vào `mixed`; tính `duration_s`, `pm25_integral_ug_min_m3 = sum(pm25) / 60`, `event_count`, `unclassified_duration_s`.
   - Tính cả báo cáo từng phòng (`room_id`) và tổng hợp cả hộ (`room_id = null`), lưu qua `upsert_weekly_report()`.
-  - Nhận callback tùy chọn `recommender(stats_dict) -> list[str]` để gọi LLM của Phúc diễn đạt `recommendations` (trả `[]` khi chưa có LLM, lỗi/timeout, hoặc `coverage_ratio < 0.7`).
-  - CLI chạy trực tiếp: `python -m backend.reports.weekly_calculator --home H01 --week-start YYYY-MM-DD --db indoor_v1.db`.
+  - Nhận callback tùy chọn `recommender(stats_dict) -> list[str]` (đã ẩn danh bỏ `home_id`/`room_id`) để gọi LLM của Phúc diễn đạt `recommendations` (trả `[]` khi chưa có LLM, lỗi/timeout, hoặc `coverage_ratio < 0.7`).
+  - CLI chạy trực tiếp: `python -m backend.reports.weekly_calculator --home H01 --week-start YYYY-MM-DD --db indoor_v1.db` + unit/API tests trong `backend/tests/test_weekly_calculator.py`.
 - [ ] **Chặng 8B — Kiểm thử tự động 6 kịch bản tích hợp v1 (`tests/integration/`):**
   - Tự động hóa đầy đủ 6 kịch bản trong [tests/integration/README.md](../tests/integration/README.md) (dedup/unsynced, status/LWT, labels/revision 409, event/prediction/LLM review, dashboard/null/weekly report, telemetry SGP40 chuẩn & từ chối trường NOx/SGP41 cũ).
   - Unit tests riêng cho `weekly_calculator` (`backend/tests/test_weekly_calculator.py`).
