@@ -1,6 +1,6 @@
 # Tài liệu API Backend v1 (Nhóm 10)
 
-> **Trạng thái đối chiếu mã nguồn:** Đã hoàn thiện và kiểm thử xong đủ **15 endpoint v1** (Tuần 1: Chặng 3B + Chặng 4 + Chặng 5B).
+> **Trạng thái đối chiếu mã nguồn:** Đã hoàn thiện và kiểm thử xong **17 endpoint** (15 endpoint chuẩn Contract v1 + 2 endpoint xác nhận câu hỏi LLM `POST/GET /api/v1/predictions/{prediction_id}/confirmation`).
 
 ---
 
@@ -10,7 +10,7 @@
 |---|---|---|
 | **Hệ thống, Nodes & Readings** | [nodes_readings_api.md](nodes_readings_api.md) | `GET /health`, `GET /api/v1/nodes`, `GET /api/v1/nodes/{node_id}/status`, `GET /api/v1/nodes/{node_id}/latest`, `GET /api/v1/readings` |
 | **Gán nhãn (Labels — F3)** | [labels_api.md](labels_api.md) | `POST /api/v1/labels`, `PATCH /api/v1/labels/{label_id}`, `GET /api/v1/labels` |
-| **Sự kiện, Báo cáo tuần & Internal ML/LLM (F4–F8)** | [events_reports_api.md](events_reports_api.md) | `GET /api/v1/events`, `GET /api/v1/events/{event_id}`, `GET /api/v1/reports/weekly`, `POST /internal/v1/events`, `PATCH /internal/v1/events/{event_id}`, `POST /internal/v1/events/{event_id}/predictions`, `POST /internal/v1/llm/review` |
+| **Sự kiện, Báo cáo tuần, Xác nhận LLM & Internal ML/LLM (F4–F8)** | [events_reports_api.md](events_reports_api.md) | `GET /api/v1/events`, `GET /api/v1/events/{event_id}`, `GET /api/v1/reports/weekly`, `POST /api/v1/predictions/{prediction_id}/confirmation`, `GET /api/v1/predictions/{prediction_id}/confirmation`, `POST /internal/v1/events`, `PATCH /internal/v1/events/{event_id}`, `POST /internal/v1/events/{event_id}/predictions`, `POST /internal/v1/llm/review` |
 
 ---
 

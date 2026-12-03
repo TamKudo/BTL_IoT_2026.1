@@ -6,9 +6,15 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from backend.app.api.deps import DbDep, TokenDep
-from backend.app.core.responses import ok, page
-from backend.app.services.events import get_event_detail, list_events
+from backend.app.api.deps import DbDep, IdempotencyKeyDep, TokenDep
+from backend.app.core.responses import created, ok, page
+from backend.app.schemas import PredictionConfirmationIn
+from backend.app.services.events import (
+    get_event_detail,
+    get_prediction_confirmation,
+    list_events,
+    save_prediction_confirmation,
+)
 from backend.app.services.reports import get_weekly_report
 
 router = APIRouter(prefix='/api/v1', tags=['events-reports'])
@@ -48,6 +54,30 @@ def api_get_event_detail(
 ) -> JSONResponse:
     event = get_event_detail(db, token, event_id)
     return ok(event)
+
+
+@router.post('/predictions/{prediction_id}/confirmation')
+def api_create_prediction_confirmation(
+    prediction_id: str,
+    payload: PredictionConfirmationIn,
+    token: TokenDep,
+    db: DbDep,
+    idempotency_key: IdempotencyKeyDep,
+) -> JSONResponse:
+    result, replayed = save_prediction_confirmation(
+        db, token, prediction_id, payload, idempotency_key=idempotency_key
+    )
+    return created(result, replayed=replayed)
+
+
+@router.get('/predictions/{prediction_id}/confirmation')
+def api_get_prediction_confirmation(
+    prediction_id: str,
+    token: TokenDep,
+    db: DbDep,
+) -> JSONResponse:
+    result = get_prediction_confirmation(db, token, prediction_id)
+    return ok(result)
 
 
 @router.get('/reports/weekly')
