@@ -8,8 +8,8 @@
 - **Tên đề tài:** Hệ thống IoT nhận diện sớm nguồn phát thải trong nhà ở hộ gia đình Việt Nam bằng mạng cảm biến đa phương thức.
 - **Tên tiếng Anh:** Early identification of indoor emission sources in Vietnamese households using a multi-sensor IoT network.
 - **Quy mô:** Nhóm 4 thành viên, kế hoạch 12 tuần, triển khai 2–3 nút cảm biến và thu dữ liệu tại ít nhất 3 hộ gia đình.
-- **Cảm biến bụi đã chọn:** Nhóm chuyển từ PMS5003 sang Nova SDS011 vì không mua được PMS5003. Firmware prototype trong repository vẫn dùng parser PMS5003. Hỗ trợ SDS011 cần được tích hợp và kiểm thử trên board.
-- **Trạng thái hiện tại:** Đã có đề cương, phương án phân công và prototype firmware ESP32 + HTTP/MQTT ingest + SQLite + API nhãn + detector PM2.5 + dữ liệu mô phỏng. Kiểm thử backend đã chạy trên máy phát triển, còn build firmware, phần cứng, MQTT end-to-end và dataset thực cần xác minh. Draft v1 và fixture chung sẵn sàng cho việc phát triển các module tiếp theo.
+- **Phần cứng thực tế:** Một ESP32 với Nova SDS011, SGP40 và SCD40. `sensor-node` đã đọc SDS011 trên UART; SGP40/SCD40 dùng chung bus I²C. Các tên `pms5003`, `sgp41` trong schema v1 là khóa tương thích cũ.
+- **Trạng thái hiện tại:** Đã có firmware `sensor-node`, MQTT ingest, SQLite, FastAPI, Telegram Bot và dashboard. Đường gửi dữ liệu đã chạy thử; chất lượng từng cảm biến phải xem log hiện tại. Fixture chung là dữ liệu giả lập, không phải dữ liệu thu từ mạch.
 
 ### Bài toán
 
@@ -63,7 +63,7 @@ flowchart TD
 
 - ESP32 làm bộ điều khiển nút cảm biến.
 - Nova SDS011: PM2.5 và PM10 qua UART, đơn vị µg/m³. PM1 và số đếm hạt theo kích thước nằm ngoài các kênh đo của SDS011.
-- SGP41: tín hiệu thô VOC và NOx; không diễn giải giá trị raw là nồng độ ppm/ppb.
+- SGP40: tín hiệu thô VOC; không có kênh NOx, `nox_raw=null`. Không diễn giải VOC raw là nồng độ ppm/ppb.
 - SCD40: CO₂, nhiệt độ và độ ẩm.
 - Chu kỳ truyền gói dự kiến 1 giây; cần tuân theo chu kỳ tạo mẫu thật của từng cảm biến và ghi nhận thời điểm mẫu.
 
@@ -129,7 +129,7 @@ Draft [Data API Contract v1](Data_API_Contract.md) quy định:
 
 Các module dùng [fixture và schema chung](../contracts/README.md) để phát triển song song. Firmware và backend cần chuyển topic, schema và mã nhãn theo mục chuyển đổi trong contract. [Phân công thư mục](TEAM_WORKFLOW.md) xác định người phụ trách từng giao diện.
 
-Draft v1 và fixture hiện mô tả payload dùng PMS5003, gồm `sensor_flags.pms5003`. Khi tích hợp SDS011, firmware và backend cần thống nhất cờ chất lượng và cách tương thích với schema, API, fixture và pipeline ML.
+Draft v1 và fixture vẫn có khóa cờ lịch sử `sensor_flags.pms5003`/`sgp41`. Firmware dùng các khóa này cho SDS011/SGP40 để giữ tương thích v1; khi đổi tên phải cập nhật đồng bộ schema, API, fixture và pipeline ML.
 
 ## 9. Ràng buộc và an toàn
 

@@ -4,6 +4,8 @@
 
 **Mục tiêu:** Cho phép bốn thành viên phát triển song song firmware, backend, ML, LLM và dashboard mà không phải chờ module khác hoàn thiện. Các ví dụ dưới đây là dữ liệu giả lập để kiểm thử tích hợp, không phải dữ liệu thực nghiệm.
 
+**Phần cứng thực tế:** ESP32 + SDS011 + SGP40 + SCD40. Schema JSON v1 vẫn giữ tên cờ `pms5003` và `sgp41` để tương thích với backend và fixture hiện có; trong gói từ phần cứng này, chúng lần lượt biểu thị trạng thái SDS011 và SGP40. Đổi tên cờ cần phiên bản contract mới.
+
 ## 1. Data Schema
 
 ### 1.1. Quy ước chung
@@ -27,15 +29,15 @@
 | seq | integer | Bắt đầu từ 0, tăng theo từng gói ở phiên khởi động. Gói phát lại giữ nguyên số |
 | uptime_ms | integer | Mili giây đơn điệu kể từ lúc khởi động, không quay về 0 trong cùng boot |
 | timestamp | string/null | Thời điểm tạo bản ghi theo UTC. Null khi `time_synced=false` |
-| pm1, pm25, pm10 | number/null | µg/m³, PMS5003 |
-| particles_gt_03, particles_gt_05, particles_gt_10, particles_gt_25, particles_gt_50, particles_gt_100 | integer/null | Số hạt tích lũy lớn hơn 0.3, 0.5, 1, 2.5, 5, 10 µm trong 0,1 L khí; PMS5003 |
-| voc_raw, nox_raw | integer/null | Tín hiệu thô (ticks), SGP41; không phải ppm/ppb |
+| pm1, pm25, pm10 | number/null | µg/m³; SDS011 chỉ đo `pm25`, `pm10`, nên `pm1=null` |
+| particles_gt_03, particles_gt_05, particles_gt_10, particles_gt_25, particles_gt_50, particles_gt_100 | integer/null | SDS011 không đo số hạt theo kích thước; tất cả bằng `null` |
+| voc_raw, nox_raw | integer/null | SGP40 chỉ cho `voc_raw` (raw ticks, không phải ppm/ppb); `nox_raw=null` |
 | co2 | number/null | ppm, SCD40 |
 | temperature | number/null | °C |
 | humidity | number/null | %RH |
 | scd40_sample_at | string/null | Thời điểm mẫu SCD40 gần nhất |
 | time_synced | boolean | Trạng thái đồng bộ thời gian |
-| sensor_flags | object | `pms5003`, `sgp41`, `scd40`, mỗi trường là `ok`, `warming_up`, `stale` hoặc `error` |
+| sensor_flags | object | Khóa tương thích v1: `pms5003` = SDS011, `sgp41` = SGP40, `scd40` = SCD40; mỗi trường là `ok`, `warming_up`, `stale` hoặc `error` |
 
 Ví dụ payload:
 
@@ -49,17 +51,17 @@ Ví dụ payload:
   "seq": 120,
   "uptime_ms": 120000,
   "timestamp": "2026-11-26T01:00:00.000Z",
-  "pm1": 8,
+  "pm1": null,
   "pm25": 12,
   "pm10": 18,
-  "particles_gt_03": 1100,
-  "particles_gt_05": 340,
-  "particles_gt_10": 90,
-  "particles_gt_25": 12,
-  "particles_gt_50": 2,
-  "particles_gt_100": 0,
+  "particles_gt_03": null,
+  "particles_gt_05": null,
+  "particles_gt_10": null,
+  "particles_gt_25": null,
+  "particles_gt_50": null,
+  "particles_gt_100": null,
   "voc_raw": 25000,
-  "nox_raw": 14000,
+  "nox_raw": null,
   "co2": 650,
   "temperature": 25.4,
   "humidity": 62.1,
@@ -69,11 +71,11 @@ Ví dụ payload:
 }
 ```
 
-Lưu ý: chu kỳ gửi gói 1 giây không có nghĩa tất cả cảm biến đều cho mẫu mới mỗi giây. SCD40 có thể giữ mẫu hợp lệ gần nhất và gửi kèm thời điểm mẫu; backend/ML phải nhận biết tuổi mẫu. Với PMS5003, thống nhất dùng trường atmospheric/environmental cho nồng độ PM, không trộn với trường CF=1.
+Lưu ý: chu kỳ gửi gói 1 giây không có nghĩa tất cả cảm biến đều cho mẫu mới mỗi giây. SCD40 có thể giữ mẫu hợp lệ gần nhất và gửi kèm thời điểm mẫu; backend/ML phải nhận biết tuổi mẫu. SDS011 chỉ cung cấp PM2.5 và PM10; không suy diễn PM1 hoặc số đếm hạt.
 
 Mỗi sensor có trạng thái `ok` cho mẫu dùng được, `warming_up` trong lúc khởi động/conditioning, `stale` khi mẫu cuối đã quá hạn và `error` khi đọc lỗi. Với trạng thái khác `ok`, đặt tất cả giá trị của sensor đó về `null`, kể cả `scd40_sample_at` nếu áp dụng. SCD40 ở trạng thái `ok` có thể lặp mẫu và giữ nguyên `scd40_sample_at`. Mốc này phải có khi SCD40 và giờ đều hợp lệ, đồng thời không muộn hơn `timestamp`. Khi chưa đồng bộ, cả hai timestamp đều null và vẫn có thể giữ các giá trị đo hợp lệ.
 
-Ngưỡng tuổi mẫu ban đầu dựa trên prototype. PMS5003 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP41 dùng giá trị của lần đọc hiện tại sau khi kết thúc conditioning. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
+Ngưỡng tuổi mẫu ban đầu dựa trên prototype: kênh bụi SDS011 quá hạn từ 5 giây, SCD40 từ 15 giây. SGP40 dùng giá trị của lần đọc hiện tại sau khi kết thúc conditioning. Firmware xét tuổi mẫu bằng đồng hồ đơn điệu để áp dụng cả trước khi có NTP.
 
 Backend thêm `received_at` khi lưu, giữ riêng gói chưa đồng bộ để chẩn đoán hoặc hiệu chỉnh có căn cứ. Dữ liệu này nằm ngoài API readings và đầu vào ML cho tới khi có timestamp hiệu chỉnh. Giữ bản gốc và ghi nguồn gốc hiệu chỉnh. Khóa chống trùng `(node_id, boot_id, seq)`. Giao lại payload giống nhau là no-op. Cùng khóa nhưng khác payload giữ bản đầu và ghi xung đột. Mẫu đến muộn có thể vào lịch sử và sửa bộ đếm mất gói. Dự đoán realtime đã xuất được giữ nguyên.
 

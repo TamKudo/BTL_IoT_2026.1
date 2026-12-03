@@ -73,23 +73,23 @@ erDiagram
 | `schema_version` | `TEXT NOT NULL` | Phiên bản schema payload (Contract v1 là `'1.0'`). |
 | `uptime_ms` | `INTEGER NOT NULL`, `>= 0` | Số mili giây đơn điệu kể từ lúc ESP32 khởi động trong phiên `boot_id` đó. |
 | `timestamp` | `TEXT`, có thể `NULL` | Thời điểm ESP32 tạo bản ghi (UTC). Bắt buộc có khi `time_synced = 1`, bắt buộc `NULL` khi `time_synced = 0`. |
-| `pm1` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ PM1 (µg/m³, trường atmospheric) từ PMS5003. |
-| `pm25` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ PM2.5 (µg/m³, trường atmospheric) từ PMS5003. |
-| `pm10` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ PM10 (µg/m³, trường atmospheric) từ PMS5003. |
+| `pm1` | `REAL`, `NULL` hoặc `>= 0` | SDS011 không đo PM1; `NULL` với phần cứng hiện tại. |
+| `pm25` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ PM2.5 (µg/m³) từ SDS011. |
+| `pm10` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ PM10 (µg/m³) từ SDS011. |
 | `particles_gt_03` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 0.3 µm` trên 0,1 L khí (PMS5003). |
 | `particles_gt_05` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 0.5 µm` trên 0,1 L khí (PMS5003). |
 | `particles_gt_10` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 1.0 µm` trên 0,1 L khí (PMS5003). |
 | `particles_gt_25` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 2.5 µm` trên 0,1 L khí (PMS5003). |
 | `particles_gt_50` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 5.0 µm` trên 0,1 L khí (PMS5003). |
 | `particles_gt_100` | `INTEGER`, `NULL` hoặc `>= 0` | Số hạt tích lũy kích thước `> 10 µm` trên 0,1 L khí (PMS5003). |
-| `voc_raw` | `INTEGER`, `NULL` hoặc `>= 0` | Tín hiệu thô VOC (raw ticks) từ SGP41 — không phải ppm/ppb. |
-| `nox_raw` | `INTEGER`, `NULL` hoặc `>= 0` | Tín hiệu thô NOx (raw ticks) từ SGP41 — không phải ppm/ppb. |
+| `voc_raw` | `INTEGER`, `NULL` hoặc `>= 0` | Tín hiệu thô VOC (raw ticks) từ SGP40 — không phải ppm/ppb. |
+| `nox_raw` | `INTEGER`, `NULL` hoặc `>= 0` | SGP40 không đo NOx; `NULL` với phần cứng hiện tại. |
 | `co2` | `REAL`, `NULL` hoặc `>= 0` | Nồng độ CO₂ (ppm) từ SCD40 (chu kỳ cập nhật thật ~5 giây). |
 | `temperature` | `REAL`, có thể `NULL` | Nhiệt độ môi trường (°C) từ SCD40. |
 | `humidity` | `REAL`, `NULL` hoặc `0..100` | Độ ẩm tương đối (%RH) từ SCD40. |
 | `scd40_sample_at` | `TEXT`, có thể `NULL` | Thời điểm tạo mẫu SCD40 gần nhất (UTC) để biết tuổi mẫu CO₂ khi gói 1 Hz lặp lại số đo. Luôn `<= timestamp`. |
 | `time_synced` | `INTEGER NOT NULL` (`0` hoặc `1`) | Trạng thái đồng bộ giờ NTP: `1` = đã đồng bộ (dùng cho API & ML), `0` = chưa đồng bộ (cô lập quarantine). |
-| `sensor_flags_json` | `TEXT NOT NULL` | JSON trạng thái 3 cảm biến: `{"pms5003":"ok","sgp41":"ok","scd40":"ok"}` (`ok`/`warming_up`/`stale`/`error`). |
+| `sensor_flags_json` | `TEXT NOT NULL` | JSON trạng thái: khóa v1 `pms5003` = SDS011, `sgp41` = SGP40, `scd40` = SCD40 (`ok`/`warming_up`/`stale`/`error`). |
 | `received_at` | `TEXT NOT NULL` | Thời điểm Backend nhận và lưu bản ghi (UTC). |
 | `payload_hash` | `TEXT NOT NULL` | Mã băm SHA-256 của payload gốc, dùng kiểm tra xung đột khi gặp trùng khóa `(node_id, boot_id, seq)` nhưng khác nội dung. |
 

@@ -2,7 +2,7 @@
 
 > **Bối cảnh thực tế đã chốt:**
 > - **Thời gian còn lại:** 2–3 tuần, mục tiêu **demo đồ án môn học** chạy trọn vẹn luồng chính F1–F8.
-> - **Phần cứng:** **1 nút ESP32** (PMS5003 + SGP41 + SCD40), chạy cục bộ trên 1 máy tính (laptop).
+> - **Phần cứng:** **1 nút ESP32** (SDS011 + SGP40 + SCD40), chạy cục bộ trên 1 máy tính (laptop). Cờ JSON v1 `pms5003` và `sgp41` là tên tương thích cũ.
 > - **Công nghệ gọn nhẹ:** **Python 3.11+ + FastAPI + SQLite (WAL)**, **Mosquitto MQTT**, **Telegram Bot (Long Polling)**.
 > - **Nguyên tắc:** Giữ hệ thống **tối giản, dễ chạy, dễ demo**, nhưng **tuân thủ 100% [Data_API_Contract.md](Data_API_Contract.md) và [v1.schema.json](../contracts/v1.schema.json)** để ghép mượt với Tâm (Firmware), Thành (ML) và Phúc (LLM & Dashboard).
 
@@ -32,7 +32,7 @@ Thay vì tách thành 5–6 dịch vụ rời rạc dễ gây lỗi khóa file S
 
 ```mermaid
 flowchart TD
-    ESP["1 Nút ESP32 (Tâm)\nPMS5003 + SGP41 + SCD40"] -->|"MQTT QoS 1 (LAN)\niot/v1/H01/N01/telemetry & status"| MQ["1. Mosquitto Broker\n(Cài trên Laptop)"]
+    ESP["1 Nút ESP32 (Tâm)\nSDS011 + SGP40 + SCD40"] -->|"MQTT QoS 1 (LAN)\niot/v1/H01/N01/telemetry & status"| MQ["1. Mosquitto Broker\n(Cài trên Laptop)"]
 
     subgraph BackendProc["2. Backend App (1 tiến trình: FastAPI + MQTT Client)"]
         MQTT_IN["MQTT Subscriber\n(paho-mqtt background loop)"]

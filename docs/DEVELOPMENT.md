@@ -2,11 +2,11 @@
 
 Tài liệu này mô tả giao diện prototype đang chạy. Công việc mới dùng [contract v1](Data_API_Contract.md), [fixture chung](../contracts/README.md) và [phân công thư mục](TEAM_WORKFLOW.md).
 
-Cấu hình phần cứng đã chọn dùng Nova SDS011. Ví dụ phần bụi dưới đây mô tả prototype PMS5003 trong repository. Xem [kế hoạch phần cứng](../PLAN.md#3-hardware-cần-chuẩn-bị) cho các bước tích hợp SDS011.
+Phần cứng thực tế dùng SDS011 + SGP40 + SCD40; chạy environment `sensor-node` trong `firmware/platformio.ini`. Các ví dụ PMS5003/SGP41 bên dưới chỉ mô tả prototype cũ `main.cpp`, không phải mạch đang lắp. Lệnh chạy hiện tại nằm trong [README gốc](../README.md).
 
 ## 1. Cấu trúc và hiện trạng
 
-- `firmware/`: PlatformIO, Arduino C++ cho `esp32dev`. `src/main.cpp` đọc PMS5003, SGP41 và SCD40, tạo JSON và gửi MQTT. `src/config.example.h` là cấu hình mẫu. Chưa xác nhận build/nạp trên board thật.
+- `firmware/`: PlatformIO Arduino C++ cho ESP32 DevKit. `src/sensor_node.cpp` đọc SDS011, SGP40 và SCD40, gửi MQTT; `src/main.cpp` là prototype cũ. `src/config.example.h` là cấu hình mẫu. Firmware `sensor-node` đã nạp thử trên board thật; xem log Serial để xác nhận từng cảm biến.
 - `backend/server.py`: HTTP API localhost, SQLite, lưu nhãn và detector PM2.5. Backend HTTP và các bài kiểm thử dùng thư viện chuẩn Python.
 - `backend/mqtt_ingest.py`: MQTT subscriber dùng `paho-mqtt`, kiểm tra ID trên topic rồi chuyển dữ liệu vào `Store`.
 - `backend/simulate.py`: gửi 100 bản ghi tổng hợp để kiểm tra luồng HTTP → DB → detector.
@@ -140,7 +140,7 @@ State detector chưa lưu bền vững. Restart làm mất mức nền và sự 
 ## 7. Các bước triển khai tiếp
 
 1. Dùng draft và fixture chung để triển khai từng module, rồi thử đường chuyển từ giao diện prototype sang v1 theo [contract](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
-2. Tích hợp parser SDS011 rồi build/nạp firmware trên đúng board. Kiểm tra từng sensor, nguồn và chu kỳ dữ liệu. Hoàn thiện cờ warm-up, nhận diện mẫu mới, queue offline, PUBACK và health telemetry.
+2. Kiểm tra lại SGP40 (0x59) và SCD40 (0x62) trên bus I²C của board thật; parser SDS011 đã hoạt động. Sau đó kiểm tra chu kỳ dữ liệu và hoàn thiện queue offline, PUBACK, health telemetry.
 3. Bổ sung quarantine, status/LWT, giám sát seq/gap và phục hồi detector. Chạy thử MQTT → DB → truy vấn trên phần cứng thật.
 4. Làm Telegram gán nhãn và pilot; ghi phiên bản firmware, thời gian thu, node/nhà ẩn danh, số mẫu thiếu và nguồn gốc dữ liệu thật/tổng hợp.
 5. Xây feature pipeline và rule baseline, rồi RF/XGBoost. Khóa split theo sự kiện/nhà, dùng đặc trưng chỉ có đến thời điểm dự đoán và báo cáo detection latency cùng macro-F1.
