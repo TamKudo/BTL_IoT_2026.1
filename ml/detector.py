@@ -3,9 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from math import isfinite
 
-from ml.readings import parse_timestamp
+from ml.readings import format_timestamp, parse_timestamp, usable_measurement
 
 START_DELTA = 15
 END_DELTA = 5
@@ -13,24 +12,6 @@ START_SAMPLES = 3
 END_SAMPLES = 10
 BASELINE_ALPHA = 0.02
 MAX_VALID_GAP = timedelta(seconds=30)
-
-
-def _utc_ms(timestamp: datetime) -> str:
-    return timestamp.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
-
-
-def _usable_pm25(reading: Mapping) -> float | None:
-    flags = reading.get('sensor_flags')
-    pm25 = reading.get('pm25')
-    if not isinstance(flags, Mapping) or flags.get('sds011') != 'ok':
-        return None
-    if type(pm25) not in (int, float) or pm25 < 0:
-        return None
-    try:
-        value = float(pm25)
-    except OverflowError:
-        return None
-    return value if isfinite(value) else None
 
 
 @dataclass(frozen=True)
@@ -74,7 +55,7 @@ class _PM25State:
     def close(self, end_at: datetime) -> DetectedEvent | None:
         if self.event is None:
             return None
-        closed = replace(self.event, end_at=_utc_ms(end_at))
+        closed = replace(self.event, end_at=format_timestamp(end_at))
         self.event = None
         self.low_count = 0
         return closed
@@ -102,7 +83,7 @@ class PM25Detector:
             return None
         self._last_seen[node_id] = timestamp
 
-        pm25 = _usable_pm25(reading)
+        pm25 = usable_measurement(reading, 'pm25')
         if pm25 is None:
             return None
         state = self._states.get(node_id)
@@ -130,8 +111,8 @@ class PM25Detector:
             home_id=reading['home_id'],
             room_id=reading['room_id'],
             node_id=node_id,
-            start_at=_utc_ms(state.pending_high[0]),
-            detected_at=_utc_ms(timestamp),
+            start_at=format_timestamp(state.pending_high[0]),
+            detected_at=format_timestamp(timestamp),
             baseline_pm25=state.baseline,
         )
         state.pending_high.clear()

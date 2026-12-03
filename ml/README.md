@@ -80,3 +80,28 @@ Detector giữ trạng thái trong bộ nhớ. ML-03 được kiểm tra với d
 ```powershell
 python -m unittest discover -s tests -p test_ml_detector.py -v
 ```
+
+## ML-04 · Snapshot `features_v1`
+
+```powershell
+python -m ml.replay --features
+```
+
+Lệnh in hai snapshot JSON Lines của `demo-spike`, tại `detected_at=2026-11-26T01:00:50.000Z` và `end_at=2026-11-26T01:01:09.000Z`. Snapshot đầu có đỉnh PM2.5 là 80, chênh nền 75, độ dốc 0, thời lượng 2 giây và tỷ lệ mẫu hợp lệ 1,0. Replay ML-02 chỉ có số đo PM2.5 nên đặc trưng cần cảm biến khác trả `null`.
+
+Dùng cùng [`extract_features`](features.py) khi dựng mẫu huấn luyện và khi suy luận:
+
+```python
+from ml.features import extract_features
+
+snapshot = extract_features(event, accepted_readings, as_of=observed_until)
+event_patch = {**event.patch_payload(), 'features': snapshot}
+```
+
+- `event` là kết quả detector ML-03. `accepted_readings` chứa readings v1 đã chống trùng, gồm lịch sử trước sự kiện và những mẫu đã được chấp nhận tại mốc quan sát. Giữ lại tới 30 giây trước `start_at` để tính nền của VOC và SCD40. Hàm chọn đúng hộ, phòng và node của sự kiện.
+- Cửa sổ sự kiện tính cả `start_at` và `as_of`. Mẫu phải có `timestamp <= as_of` và `received_at <= as_of` nếu bản ghi có giờ nhận. Khi replay giả lập không có giờ nhận, dùng `timestamp` làm đồng hồ phát lại. Để dựng lại dự đoán realtime từ dữ liệu lịch sử, truyền cùng luồng đã lọc theo quy tắc nhận mẫu của Backend, vì lịch sử lưu cả một số mẫu realtime đã bỏ qua.
+- Nền PM2.5 lấy từ EMA đã chốt ở ML-03. Nền của từng kênh VOC, CO₂, nhiệt độ và độ ẩm lấy mẫu hợp lệ mới nhất được đo trong 30 giây trước `start_at` và đã nhận trước `start_at`. Mỗi `delta` lấy giá trị hợp lệ cuối trong sự kiện trừ nền của kênh đó. Với SCD40, dùng `scd40_sample_at` để phân biệt mẫu cũ được phát lặp với số đo mới. Thiếu mẫu hoặc nền thì giá trị liên quan là `null`.
+- Tính độ dốc hồi quy PM2.5 theo thời gian thực tính bằng giây. Tỷ lệ PM2.5/PM10 dùng hai đỉnh, với `null` khi thiếu đỉnh hoặc đỉnh PM10 bằng 0.
+- Slot 1 giây được neo tại `start_at`. Lấy phần nguyên của số giây từ `start_at` đến từng mẫu. Đếm mỗi slot có PM2.5 hợp lệ một lần, chia cho số slot từ 0 đến slot chứa `as_of`. Ví dụ cửa sổ dài 2 giây có 3 slot. Nếu có reading trong cửa sổ mà tất cả đều thiếu PM2.5 hợp lệ thì tỷ lệ là 0. Nếu không có reading nào, tỷ lệ là `null`.
+
+`as_of` phải nằm trong cửa sổ sự kiện. Khi đóng sự kiện, dùng `as_of=end_at`. Khi gọi ở các mốc dự đoán 30/60/120 giây, caller chọn mốc từ `detected_at` theo contract. Snapshot trả đúng hai khóa `as_of` và `values` để dùng với schema v1.

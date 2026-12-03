@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 
 from ml.detector import PM25Detector
+from ml.features import extract_features
 from ml.readings import MEASUREMENT_FIELDS
 
 
@@ -49,16 +50,26 @@ def main() -> None:
                 '36 readings from demo-spike (12 at 5, 12 at 80, 12 at 5). '
                 'Timestamps advance by one simulated second per reading.'),
     )
-    parser.add_argument('--detect', action='store_true', help='Print event opens and closes instead of readings')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--detect', action='store_true', help='Print event opens and closes instead of readings')
+    mode.add_argument('--features', action='store_true', help='Print feature snapshots at detection and closure')
     args = parser.parse_args()
-    detector = PM25Detector() if args.detect else None
+    detector = PM25Detector() if args.detect or args.features else None
+    observed = []
     for reading in replay_readings():
         if detector is None:
             print(json.dumps(reading), flush=True)
             continue
+        if args.features:
+            observed.append(reading)
         event = detector.process(reading)
-        if event is not None:
-            print(json.dumps({**asdict(event), 'status': event.status}), flush=True)
+        if event is None:
+            continue
+        if args.features:
+            output = extract_features(event, observed, as_of=event.end_at or event.detected_at)
+        else:
+            output = {**asdict(event), 'status': event.status}
+        print(json.dumps(output, allow_nan=False), flush=True)
 
 
 if __name__ == '__main__':
