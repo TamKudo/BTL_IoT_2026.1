@@ -111,6 +111,24 @@ python -m backend.scripts.mqtt_publish_fixtures
 python -m backend.scripts.mqtt_publish_fixtures --send-lwt
 ```
 
+### Bước 4 — Phát lại kịch bản demo & dự phòng bảo vệ (`replay_demo.py`, M3B/M5/M6)
+Khi cần chạy chuỗi dài kích hoạt đủ mốc `30s/60s/120s/final` hoặc làm phương án dự phòng lúc mất kết nối ESP32:
+
+```powershell
+# Phát lại kịch bản chiên xào (155s) tua nhanh 5x (~31 giây) vào Mosquitto thật:
+python -m backend.scripts.replay_demo --scenario frying --speed 5
+
+# Phát lại kịch bản đông người / bí phòng (85s) tua nhanh 5x (kích hoạt câu hỏi Telegram):
+python -m backend.scripts.replay_demo --scenario occupied_room --speed 5
+
+# Phát lại từ bản export thật (readings.jsonl) hoặc trực tiếp từ SQLite DB đã thu:
+python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --speed 2
+
+# Xuất bản ghi replay ẩn danh đã kiểm tra để dự phòng M6 (chưa cần kết nối Broker):
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --keep-timestamps --export-jsonl demo_backup.jsonl --dry-run
+```
+
 ---
 
 ## 4. (Tùy chọn) Chạy Telegram Bot Long Polling (F3)

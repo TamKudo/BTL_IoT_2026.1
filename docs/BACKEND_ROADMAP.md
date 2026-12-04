@@ -68,13 +68,16 @@
 - [ ] **Chặng 10B — Ghép bản `ml/` thật của Thành & Bàn giao dataset thật M4:**
   - Xác minh chạy thật `ML_PIPELINE_MODE=rule` / `model` sau khi Thành merge nhánh `feat/thanh_ml3` (ML-03..ML-05) và mô hình RF/XGB vào `main`.
   - Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá.
-- [ ] **Chặng 11 — Dự phòng bảo vệ & Diễn tập Demo end-to-end (F1–F8):**
-  - Viết `backend/scripts/replay_demo.py`: phát lại chuỗi dữ liệu thật đã ghi (hoặc kịch bản chuẩn) qua Mosquitto MQTT ở tốc độ thật / tua nhanh làm phương án dự phòng khi bảo vệ.
+- [x] **Chặng 11A — Công cụ phát lại demo & dự phòng bảo vệ (`backend/scripts/replay_demo.py`):**
+  - Hỗ trợ 3 nguồn dữ liệu chuẩn Contract v1: kịch bản tích hợp sẵn (`frying` 155s đủ mốc 30/60/120s, `occupied_room` 85s kích hoạt câu hỏi Telegram, `spike` 40s thiếu SGP40/SCD40), file JSONL/JSON (`export_dataset.py` `readings.jsonl`, output `ml.replay`, fixture) và đọc trực tiếp từ SQLite DB đã thu (`--from-db`).
+  - Hỗ trợ phát tốc độ thật (`--speed 1`), tua nhanh (`--speed 5`), bắn tức thời (`--speed 0`), giới hạn khoảng trống (`--max-gap-s`), dịch chuyển timestamp an toàn không bao giờ gây `CLOCK_SKEW_FUTURE`, đổi mã demo (`--remap-*`), gửi `status online` / `LWT`, và xuất bản ghi ẩn danh (`--export-jsonl`, `--dry-run`) cho M6.
+  - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_replay_demo.py`.
+- [ ] **Chặng 11B — Diễn tập Demo end-to-end 3 tiến trình cùng cả nhóm (M6, F1–F8):**
   - Chạy diễn tập đầy đủ 3 tiến trình trên Windows (`Mosquitto` + `uvicorn` Backend + `backend.bot.main`) ghép thật với:
     - 1 nút **ESP32 (Nova SDS011 + SGP40 + SCD40)** của Tâm.
     - Pipeline **ML** của Thành.
     - **LLM + Dashboard** của Phúc.
-  - Kiểm tra `logs/quarantine.jsonl`, mất kết nối Wi-Fi/MQTT (LWT), độ trễ phát hiện 30/60/120s và báo cáo tuần.
+  - Kiểm tra `logs/quarantine.jsonl`, mất kết nối Wi-Fi/MQTT (LWT), chuyển sang `replay_demo.py` khi mất kết nối, độ trễ phát hiện 30/60/120s và báo cáo tuần.
 
 ---
 
