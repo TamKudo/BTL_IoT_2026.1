@@ -1,6 +1,7 @@
 """LLM review orchestration service (F6): anonymization, timeout, and 503 fallback."""
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeoutError
@@ -18,6 +19,33 @@ from backend.app.schemas import LlmReviewRequest, LlmReviewResponse
 logger = get_logger('llm_review')
 
 LlmReviewerFn = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+def resolve_llm_reviewer(mode: str) -> LlmReviewerFn | None:
+    """Resolve the configured LLM reviewer callback ('off' | 'mock' | 'real').
+
+    Returns None when disabled or when the real provider module (llm.reviewer.review)
+    is not yet installed/ready, allowing /internal/v1/llm/review to fail cleanly with 503.
+    """
+    norm = mode.strip().lower()
+    if norm == 'off':
+        return None
+    if norm == 'mock':
+        from llm.mock_reviewer import mock_review
+
+        return mock_review
+    if norm == 'real':
+        try:
+            module = importlib.import_module('llm.reviewer')
+        except ModuleNotFoundError:
+            logger.warning('LLM_REVIEW_MODE=real nhưng chưa có module llm.reviewer; tạm trả 503 cho review')
+            return None
+        fn = getattr(module, 'review', None)
+        if not callable(fn):
+            logger.warning('Module llm.reviewer thiếu hàm review(payload) hợp lệ; tạm trả 503 cho review')
+            return None
+        return fn
+    raise ValueError(f'Chế độ LLM_REVIEW_MODE không hợp lệ: {mode!r}')
 
 
 def build_anonymized_review_payload(payload: LlmReviewRequest) -> dict[str, Any]:

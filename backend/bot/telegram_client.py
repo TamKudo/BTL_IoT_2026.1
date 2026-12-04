@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -111,14 +112,21 @@ class TelegramPoller:
         *,
         poll_timeout_s: int = 25,
         max_backoff_s: float = 30.0,
+        on_tick: Callable[[], Any] | None = None,
     ) -> None:
         self._tg = tg
         self._router = router
         self._poll_timeout_s = poll_timeout_s
         self._max_backoff_s = max_backoff_s
+        self._on_tick = on_tick
         self.offset: int | None = None
 
     def poll_once(self) -> int:
+        if self._on_tick is not None:
+            try:
+                self._on_tick()
+            except Exception:
+                logger.exception('Bot on_tick callback failed')
         updates = self._tg.get_updates(offset=self.offset, timeout_s=self._poll_timeout_s)
         for upd in updates:
             uid = upd.get('update_id')

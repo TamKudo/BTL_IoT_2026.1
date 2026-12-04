@@ -127,3 +127,43 @@ class BackendApiClient:
             if exc.status_code == 404 and exc.code == 'NO_READING':
                 return None
             raise
+
+    def list_events(
+        self,
+        *,
+        home_id: str | None = None,
+        room_id: str | None = None,
+        limit: int = 10,
+    ) -> list[dict[str, Any]]:
+        data = self._request('GET', '/api/v1/events', params={'home_id': home_id, 'room_id': room_id, 'limit': limit})
+        return list(data.get('items', []))
+
+    def get_event(self, event_id: str) -> dict[str, Any]:
+        return self._request('GET', f'/api/v1/events/{event_id}')
+
+    def get_prediction_confirmation(self, prediction_id: str) -> dict[str, Any]:
+        return self._request('GET', f'/api/v1/predictions/{prediction_id}/confirmation')
+
+    def submit_prediction_confirmation(
+        self,
+        prediction_id: str,
+        *,
+        answer: bool | int | str,
+        confirmed_source_label: str | None = None,
+        context_patch: dict[str, Any] | None = None,
+        answered_at: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {'answer': answer}
+        if confirmed_source_label is not None:
+            payload['confirmed_source_label'] = confirmed_source_label
+        if context_patch is not None:
+            payload['context_patch'] = context_patch
+        if answered_at is not None:
+            payload['answered_at'] = answered_at
+        return self._request(
+            'POST',
+            f'/api/v1/predictions/{prediction_id}/confirmation',
+            json_body=payload,
+            idempotency_key=idempotency_key,
+        )
