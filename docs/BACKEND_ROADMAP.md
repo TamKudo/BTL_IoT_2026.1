@@ -61,9 +61,12 @@
 - [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 & F7 để nối bản thật:**
   - Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py`) của Phúc.
   - Nối hàm diễn đạt khuyến nghị báo cáo tuần (`recommendations`) của Phúc vào `backend/reports/weekly_calculator.py`.
-- [ ] **Chặng 10 — Nối `ml/` của Thành vào luồng MQTT realtime & Bàn giao dataset thật (F4 + F5):**
-  - Nối detector, bộ trích 11 đặc trưng `features_v1` và classifier (`rule`/`rf`/`xgb`) của Thành vào callback `on_reading` của `MqttWorker` (chỉ nhận mẫu `time_synced=1` tăng dần theo `node_id`, không chặn ingest khi ML chậm/lỗi).
-  - Tự động điều phối vòng đời sự kiện: `create_event` → `patch_event` → `create_prediction` (tại các mốc 30s / 60s / 120s / final khi đóng) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` và chuyển `follow_up_question` sang Bot nếu có.
+- [x] **Chặng 10A — Khung điều phối realtime Backend ↔ ML ↔ LLM (`backend/app/workers/ml_orchestrator.py`):**
+  - Thêm cấu hình `ML_PIPELINE_MODE=off|rule|model` (`backend/app/core/config.py`, `.env.example`), `resolve_ml_pipeline()`, `ThanhMlPipelineAdapter` (khớp trực tiếp chữ ký `ml.detector.PM25Detector`, `ml.features.extract_features`, `ml.baseline.build_rule_prediction` của Thành, giữ buffer nền ≥ 30s trước `start_at`, bỏ `received_at` để hoạt động đồng nhất cả realtime lẫn replay) và `RealtimeMlOrchestrator` (hàng đợi nền không chặn ingest MQTT, gắn lifespan trong `create_app()`).
+  - Tự động điều phối trọn vòng đời sự kiện theo Contract 2.3: `create_event` → dự đoán sớm `30s/60s/120s` + `patch_event(ongoing)` → `patch_event(closed)` + dự đoán `final` (`window_s=null`) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` (gộp ngữ cảnh nhân quả từ `user_confirmation_json` cùng sự kiện nếu có, giữ nguyên ML gốc khi timeout/503) để Telegram Bot tự đẩy `follow_up_question`.
+  - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_ml_orchestrator.py`.
+- [ ] **Chặng 10B — Ghép bản `ml/` thật của Thành & Bàn giao dataset thật M4:**
+  - Xác minh chạy thật `ML_PIPELINE_MODE=rule` / `model` sau khi Thành merge nhánh `feat/thanh_ml3` (ML-03..ML-05) và mô hình RF/XGB vào `main`.
   - Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá.
 - [ ] **Chặng 11 — Dự phòng bảo vệ & Diễn tập Demo end-to-end (F1–F8):**
   - Viết `backend/scripts/replay_demo.py`: phát lại chuỗi dữ liệu thật đã ghi (hoặc kịch bản chuẩn) qua Mosquitto MQTT ở tốc độ thật / tua nhanh làm phương án dự phòng khi bảo vệ.

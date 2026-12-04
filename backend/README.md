@@ -87,6 +87,10 @@ uvicorn backend.app.api.main:create_app --factory --reload
   - Bấm nút **Authorize** góc trên bên phải, nhập:
     - `dev-home-h01` để test toàn bộ `/api/v1/*` của hộ `H01` (Dashboard / Frontend).
     - `dev-service` để test nhóm `/internal/v1/*` (ML / LLM).
+- **Bật điều phối ML realtime (`ML_PIPELINE_MODE` trong `.env`):**
+  - `off` *(mặc định)*: tắt điều phối ML tự động khi nhận MQTT.
+  - `rule`: tự động gắn pipeline của Thành (`ml.detector.PM25Detector` + `ml.features.extract_features` + `ml.baseline.build_rule_prediction`) qua `ThanhMlPipelineAdapter` vào hàng đợi nền không chặn MQTT; tự tạo sự kiện, dự đoán mốc `30s/60s/120s/final` và tự gọi LLM review khi `decision_status = 'uncertain'`. Nếu nhánh hiện tại chưa có đủ module `ml/` thì tự tắt an toàn (không làm sập server).
+  - `model`: tự động tải `ml.pipeline.create_pipeline()` khi Thành hoàn thiện mô hình RF/XGB (tự fallback an toàn nếu chưa có).
 - **Bật LLM Review cục bộ (`LLM_REVIEW_MODE` trong `.env`):**
   - `off` *(mặc định)*: chưa gắn reviewer, `POST /internal/v1/llm/review` trả `503 SERVICE_UNAVAILABLE` và giữ nguyên ML gốc.
   - `mock`: tự động gắn `llm.mock_reviewer.mock_review` của Phúc vào `app.state.llm_reviewer` (timeout `LLM_TIMEOUT_S=10` giây, ẩn danh hóa trước khi gọi).
