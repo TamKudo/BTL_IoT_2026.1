@@ -19,16 +19,15 @@ Firmware đọc SDS011 (PM2.5/PM10, UART 9600, kiểm tra checksum), SGP40
 Serial Monitor ở 115200 baud in từng số đo. Khi có cấu hình Wi-Fi và MQTT,
 firmware gửi telemetry v1 khoảng 1 Hz và status/LWT QoS 1.
 
-Contract v1 vẫn dùng tên phần cứng cũ. Theo lựa chọn cho lượt thử này:
+Contract v1 sau khi đồng bộ với `main` dùng tên cảm biến thực tế:
 
-- SDS011 → `pm25`, `pm10`; `pm1` và `particles_gt_*` là `null`;
-  `sensor_flags.pms5003` biểu thị trạng thái SDS011.
-- SGP40 → `voc_raw`; `nox_raw=null`; `sensor_flags.sgp41` biểu thị SGP40.
+- SDS011 → `pm25`, `pm10`, `sensor_flags.sds011`.
+- SGP40 → `voc_raw`, `sensor_flags.sgp40`.
 - SCD40 → `co2`, `temperature`, `humidity`, `scd40_sample_at`;
   `sensor_flags.scd40` biểu thị SCD40.
 
-Đây là ánh xạ tạm để thử với backend v1; cần nhóm thống nhất và cập nhật
-contract/schema/fixture trước khi coi đây là dữ liệu chuẩn để huấn luyện.
+Firmware không gửi các trường PM1, số đếm hạt và NOx vì ba cảm biến này
+không cung cấp các kênh đó. Schema và fixture v1 trong `main` đã phản ánh điều này.
 
 Firmware in `SCD40` cho kênh CO₂; địa chỉ `0x62` và
 `sensor_flags.scd40` cũng là kênh SCD40 thực tế. Khi log báo lỗi ở `0x62`, không

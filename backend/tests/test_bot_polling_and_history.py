@@ -5,7 +5,7 @@ import json
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,7 @@ def _cb(cb_id: str, chat_id: int, message_id: int, data: str) -> dict[str, Any]:
 class TestBotActiveHistoryStatusAndPolling(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.now_dt = datetime(2026, 11, 26, 1, 0, 10, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 0, 10, tzinfo=UTC)
         self.settings = Settings(
             quarantine_log_path=str(Path(self._tmp.name) / 'quarantine.jsonl'),
             api_tokens={'bot-tok': TokenInfo('bot1', 'bot', frozenset({'H01'}))},
@@ -138,6 +138,7 @@ class TestBotActiveHistoryStatusAndPolling(unittest.TestCase):
         self.assertIn('PM2.5=—', txt_null)
         self.assertIn('CO₂=—', txt_null)
         self.assertIn('❌ Lỗi', txt_null)
+        self.assertIn('SGP40: ⏳ Khởi động', txt_null)
 
         # Valid reading displays actual numbers.
         ingest_telemetry(self.db, self.settings, TEL_FX['reboot'], received_at='2026-11-26T01:00:09.000Z')
@@ -145,6 +146,7 @@ class TestBotActiveHistoryStatusAndPolling(unittest.TestCase):
         txt_ok = self.tg.edited[-1]['text']
         self.assertIn('PM2.5=12 µg/m³', txt_ok)
         self.assertIn('CO₂=650 ppm', txt_ok)
+        self.assertIn('SGP40: ✅ OK', txt_ok)
 
     def test_telegram_http_client_safety_and_poller_offset_backoff(self) -> None:
         secret_tok = 'SECRET_BOT_TOKEN_999'

@@ -157,7 +157,7 @@ class TestApiNodesAndReadings(unittest.TestCase):
         self.assertEqual(st1.status_code, 200)
         _assert_schema(st1.json(), 'nodeStatus')
         self.assertTrue(st1.json()['online'])
-        self.assertEqual(st1.json()['sensor_flags']['pms5003'], 'ok')
+        self.assertEqual(st1.json()['sensor_flags']['sds011'], 'ok')
 
         self.now_dt = parse_utc('2026-11-26T01:00:36.000Z')
         self.assertFalse(self.client.get('/api/v1/nodes/N01/status', headers=self.h01_hdr).json()['online'])

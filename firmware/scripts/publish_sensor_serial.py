@@ -43,14 +43,11 @@ def make_payload(
         'home_id': 'H01', 'room_id': 'R01', 'node_id': 'N01',
         'boot_id': boot_id, 'seq': seq, 'uptime_ms': uptime_ms,
         'timestamp': timestamp, 'time_synced': True,
-        'pm1': None, 'pm25': pm[0], 'pm10': pm[1],
-        'particles_gt_03': None, 'particles_gt_05': None,
-        'particles_gt_10': None, 'particles_gt_25': None,
-        'particles_gt_50': None, 'particles_gt_100': None,
-        'voc_raw': None, 'nox_raw': None,
+        'pm25': pm[0], 'pm10': pm[1],
+        'voc_raw': None,
         'co2': scd[0], 'temperature': scd[1], 'humidity': scd[2],
         'scd40_sample_at': timestamp,
-        'sensor_flags': {'pms5003': 'ok', 'sgp41': 'error', 'scd40': 'ok'},
+        'sensor_flags': {'sds011': 'ok', 'sgp40': 'error', 'scd40': 'ok'},
     }
 
 

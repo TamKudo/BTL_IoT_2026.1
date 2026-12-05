@@ -119,11 +119,8 @@ void publishTelemetry(uint32_t now) {
   doc["time_synced"] = synced;
   if (synced) doc["timestamp"] = utcAt(nowUtcMs);
   else doc["timestamp"] = nullptr;
-  doc["pm1"] = nullptr; doc["pm25"] = nullptr; doc["pm10"] = nullptr;
-  doc["particles_gt_03"] = nullptr; doc["particles_gt_05"] = nullptr;
-  doc["particles_gt_10"] = nullptr; doc["particles_gt_25"] = nullptr;
-  doc["particles_gt_50"] = nullptr; doc["particles_gt_100"] = nullptr;
-  doc["voc_raw"] = nullptr; doc["nox_raw"] = nullptr;
+  doc["pm25"] = nullptr; doc["pm10"] = nullptr;
+  doc["voc_raw"] = nullptr;
   if (fresh) {
     doc["co2"] = co2;
     doc["temperature"] = temperature;
@@ -134,8 +131,8 @@ void publishTelemetry(uint32_t now) {
   if (fresh && synced) doc["scd40_sample_at"] = utcAt(nowUtcMs - (now - scdSampleAt));
   else doc["scd40_sample_at"] = nullptr;
   JsonObject flags = doc["sensor_flags"].to<JsonObject>();
-  flags["pms5003"] = "error";
-  flags["sgp41"] = "error";
+  flags["sds011"] = "error";
+  flags["sgp40"] = "error";
   flags["scd40"] = scdFlag;
   String body;
   serializeJson(doc, body);

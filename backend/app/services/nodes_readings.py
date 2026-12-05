@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.core.auth import require_home_access, resolve_allowed_homes
@@ -20,13 +20,21 @@ from backend.app.schemas import NodeOut, NodeStatusOut, ReadingOut, SensorFlags
 from backend.app.services.ingest import TELEMETRY_SCALAR_COLS
 
 
-def _row_to_reading(row: sqlite3.Row) -> ReadingOut:
+def _stored_sensor_flags(flags_json: str) -> dict[str, str]:
+    flags = json.loads(flags_json)
+    # Expose the stored VOC quality under the current output key.
+    if 'sgp41' in flags and 'sgp40' not in flags:
+        flags['sgp40'] = flags.pop('sgp41')
+    return flags
+
+
+def reading_from_row(row: sqlite3.Row) -> ReadingOut:
     data: dict[str, Any] = {col: row[col] for col in TELEMETRY_SCALAR_COLS}
     data.update({
         'timestamp': row['timestamp'],
         'scd40_sample_at': row['scd40_sample_at'],
         'time_synced': True,
-        'sensor_flags': json.loads(row['sensor_flags_json']),
+        'sensor_flags': _stored_sensor_flags(row['sensor_flags_json']),
         'received_at': row['received_at'],
     })
     return ReadingOut.model_validate(data)
@@ -97,8 +105,9 @@ def get_node_status(
             boot_id=None, online=False, last_seen_at=None, missing_packets=0, sensor_flags=None,
         )
 
-    now_dt = now if now is not None else datetime.now(timezone.utc)
-    flags = SensorFlags.model_validate(json.loads(status_row['sensor_flags_json'])) if status_row['sensor_flags_json'] else None
+    now_dt = now if now is not None else datetime.now(UTC)
+    flags_json = status_row['sensor_flags_json']
+    flags = SensorFlags.model_validate(_stored_sensor_flags(flags_json)) if flags_json else None
     return NodeStatusOut(
         home_id=node['home_id'],
         room_id=node['room_id'],
@@ -124,7 +133,7 @@ def get_latest_reading(db: Database, token: TokenInfo, node_id: str) -> ReadingO
         ).fetchone()
     if row is None:
         raise AppError('NO_READING', f'Nút cảm biến {node_id} chưa có bản ghi hợp lệ nào')
-    return _row_to_reading(row)
+    return reading_from_row(row)
 
 
 def list_readings(
@@ -175,7 +184,7 @@ def list_readings(
         rows = conn.execute(sql, [*params, lim + 1]).fetchall()
 
     has_more = len(rows) > lim
-    items = [_row_to_reading(r) for r in rows[:lim]]
+    items = [reading_from_row(r) for r in rows[:lim]]
     next_cursor = None
     if has_more:
         last = items[-1]

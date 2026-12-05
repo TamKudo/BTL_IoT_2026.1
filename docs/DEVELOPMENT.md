@@ -2,11 +2,11 @@
 
 Tài liệu này mô tả giao diện prototype đang chạy. Công việc mới dùng [contract v1](Data_API_Contract.md), [fixture chung](../contracts/README.md) và [phân công thư mục](TEAM_WORKFLOW.md).
 
-Phần cứng thực tế dùng SDS011 + SGP40 + SCD40; chạy environment `sensor-node` trong `firmware/platformio.ini`. Các ví dụ PMS5003/SGP41 bên dưới chỉ mô tả prototype cũ `main.cpp`, không phải mạch đang lắp. Lệnh chạy hiện tại nằm trong [README gốc](../README.md).
+Cấu hình phần cứng đã chọn dùng Nova SDS011 và SGP40. Mô tả telemetry bên dưới phản ánh prototype PMS5003 và SGP41 trong repository. Xem [kế hoạch phần cứng](../PLAN.md#3-hardware-cần-chuẩn-bị) cho cấu hình mới.
 
 ## 1. Cấu trúc và hiện trạng
 
-- `firmware/`: PlatformIO Arduino C++ cho ESP32 DevKit. `src/sensor_node.cpp` đọc SDS011, SGP40 và SCD40, gửi MQTT; `src/main.cpp` là prototype cũ. `src/config.example.h` là cấu hình mẫu. Firmware `sensor-node` đã nạp thử trên board thật; xem log Serial để xác nhận từng cảm biến.
+- `firmware/`: PlatformIO, Arduino C++ cho `esp32dev`. `src/main.cpp` đọc PMS5003, SGP41 và SCD40, tạo JSON và gửi MQTT. `src/config.example.h` là cấu hình mẫu. Chưa xác nhận build/nạp trên board thật.
 - `backend/server.py`: HTTP API localhost, SQLite, lưu nhãn và detector PM2.5. Backend HTTP và các bài kiểm thử dùng thư viện chuẩn Python.
 - `backend/mqtt_ingest.py`: MQTT subscriber dùng `paho-mqtt`, kiểm tra ID trên topic rồi chuyển dữ liệu vào `Store`.
 - `backend/simulate.py`: gửi 100 bản ghi tổng hợp để kiểm tra luồng HTTP → DB → detector.
@@ -116,9 +116,9 @@ Ví dụ hợp lệ cho thử nghiệm phần mềm; chưa biểu diễn tất c
 - `ts` là Unix giây UTC. DB tự ghi thêm `received` bằng thời gian backend nhận. Firmware có `uptime_ms`; chưa có đầy đủ timestamp riêng cho từng sensor/thời điểm gửi.
 - Trường đo có thể vắng mặt khi sensor lỗi hoặc chưa có dữ liệu. Không thay giá trị thiếu bằng 0. Backend kiểm tra kiểu số hữu hạn cho PM, CO₂, VOC/NOx, T/RH; chưa kiểm tra đầy đủ miền vật lý, mảng đếm hạt, cờ chất lượng hoặc tính nhất quán giữa các trường.
 - PM `pm1`/`pm25`/`pm10`: µg/m³, firmware đang lấy trường atmospheric của PMS5003. `particles_per_0_1l`: sáu số đếm tích lũy theo các ngưỡng kích thước, không phải sáu bin độc lập.
-- `co2`: ppm; `temperature`: °C; `humidity`: %RH; `voc_raw`/`nox_raw`: raw ticks, không phải ppm/ppb hoặc Gas Index.
+- `co2` dùng ppm, `temperature` dùng °C, `humidity` dùng %RH. Prototype SGP41 trả `voc_raw` và `nox_raw` theo ticks. SGP40 chỉ cung cấp `voc_raw`. Nếu đưa dữ liệu SGP40 vào HTTP prototype, bỏ trường `nox_raw` vì API cũ chỉ nhận số khi trường này có mặt. Contract v1 đã bỏ trường `nox_raw` và dùng `sensor_flags.sgp40` theo [quy ước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
 - Firmware phát gói khoảng 1 Hz. `scd_age_ms` ghi tuổi số đo SCD40 được lặp; không coi mỗi gói là một mẫu CO₂ mới độc lập.
-- Firmware còn phát `sgp_conditioning`, `pms_valid`, `scd_valid`, `sgp_valid`. Backend chưa áp dụng đầy đủ các cờ này vào mọi trường đo.
+- Firmware prototype còn phát `sgp_conditioning`, `pms_valid`, `scd_valid`, `sgp_valid`. `sgp_conditioning` mô tả trình tự của SGP41. Backend chưa áp dụng đầy đủ các cờ này vào mọi trường đo.
 - Chưa có NTP, firmware gửi `ts=null`; backend hiện từ chối và chưa lưu quarantine. Không được thay timestamp đo bằng timestamp nhận khi bổ sung replay.
 - Firmware có `schema=1`, nhưng backend hiện chưa kiểm tra phiên bản schema; cần thống nhất chính sách khi có contract.
 
@@ -140,7 +140,7 @@ State detector chưa lưu bền vững. Restart làm mất mức nền và sự 
 ## 7. Các bước triển khai tiếp
 
 1. Dùng draft và fixture chung để triển khai từng module, rồi thử đường chuyển từ giao diện prototype sang v1 theo [contract](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại).
-2. Kiểm tra lại SGP40 (0x59) và SCD40 (0x62) trên bus I²C của board thật; parser SDS011 đã hoạt động. Sau đó kiểm tra chu kỳ dữ liệu và hoàn thiện queue offline, PUBACK, health telemetry.
+2. Tích hợp parser SDS011 và trình điều khiển SGP40 rồi build/nạp firmware trên đúng board. Kiểm tra từng sensor, nguồn và chu kỳ dữ liệu. Hoàn thiện cờ warm-up, nhận diện mẫu mới, queue offline, PUBACK và health telemetry.
 3. Bổ sung quarantine, status/LWT, giám sát seq/gap và phục hồi detector. Chạy thử MQTT → DB → truy vấn trên phần cứng thật.
 4. Làm Telegram gán nhãn và pilot; ghi phiên bản firmware, thời gian thu, node/nhà ẩn danh, số mẫu thiếu và nguồn gốc dữ liệu thật/tổng hợp.
 5. Xây feature pipeline và rule baseline, rồi RF/XGBoost. Khóa split theo sự kiện/nhà, dùng đặc trưng chỉ có đến thời điểm dự đoán và báo cáo detection latency cùng macro-F1.

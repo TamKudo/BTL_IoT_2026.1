@@ -163,6 +163,33 @@ class TestEventsLlmAndReportsServices(unittest.TestCase):
         _assert_schema(summaries[0].model_dump(mode='json'), 'eventSummary')
         self.assertEqual(summaries[0].latest_prediction.prediction_id, p3.prediction_id)
 
+    def test_stored_event_and_prediction_snapshots_with_nox_remain_readable(self) -> None:
+        event, _ = create_event(self.db, self.tok_svc, EventCreateIn.model_validate(EVENT_FX['event_create_request']))
+        close_patch = EventPatchIn.model_validate(EVENT_FX['event_patch_request'])
+        patch_event(self.db, self.tok_svc, event.event_id, close_patch)
+        prediction, _ = create_prediction(
+            self.db, self.tok_svc, event.event_id,
+            PredictionCreateIn.model_validate(EVENT_FX['final_prediction_request']),
+        )
+        legacy_event = close_patch.features.model_dump()
+        legacy_event['values']['nox_raw_delta'] = 42
+        legacy_prediction = copy.deepcopy(EVENT_FX['final_prediction_request']['features'])
+        legacy_prediction['values']['nox_raw_delta'] = 42
+        with self.db.transaction() as conn:
+            conn.execute('UPDATE detected_events SET features_json = ? WHERE event_id = ?',
+                         (json.dumps(legacy_event), event.event_id))
+            conn.execute('UPDATE predictions SET features_json = ? WHERE prediction_id = ?',
+                         (json.dumps(legacy_prediction), prediction.prediction_id))
+
+        detail = get_event_detail(self.db, self.tok_h01, event.event_id).model_dump()
+        _assert_schema(detail, 'event')
+        self.assertEqual(detail['features'], close_patch.features.model_dump())
+        self.assertEqual(detail['predictions'][0]['features'], EVENT_FX['final_prediction_request']['features'])
+        self.assertEqual(patch_event(self.db, self.tok_svc, event.event_id, close_patch).status, 'closed')
+        with self.db.read() as conn:
+            stored = conn.execute('SELECT features_json FROM detected_events').fetchone()[0]
+        self.assertEqual(json.loads(stored)['values']['nox_raw_delta'], 42)
+
     def test_llm_review_failure_modes_return_503_and_keep_ml_prediction(self) -> None:
         e1, _ = create_event(self.db, self.tok_svc, EventCreateIn.model_validate(EVENT_FX['event_create_request']))
         p1, _ = create_prediction(

@@ -35,7 +35,7 @@ def replay_readings() -> Iterator[dict]:
                 'pm25': pm25,
                 'scd40_sample_at': None,
                 'time_synced': True,
-                'sensor_flags': {'pms5003': 'ok', 'sgp41': 'error', 'scd40': 'error'},
+                'sensor_flags': {'sds011': 'ok', 'sgp40': 'error', 'scd40': 'error'},
             }
             timestamp += second
 

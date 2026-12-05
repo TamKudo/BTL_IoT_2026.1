@@ -87,6 +87,14 @@ uvicorn backend.app.api.main:create_app --factory --reload
   - Bấm nút **Authorize** góc trên bên phải, nhập:
     - `dev-home-h01` để test toàn bộ `/api/v1/*` của hộ `H01` (Dashboard / Frontend).
     - `dev-service` để test nhóm `/internal/v1/*` (ML / LLM).
+- **Bật điều phối ML realtime (`ML_PIPELINE_MODE` trong `.env`):**
+  - `off` *(mặc định)*: tắt điều phối ML tự động khi nhận MQTT.
+  - `rule`: tự động gắn pipeline của Thành (`ml.detector.PM25Detector` + `ml.features.extract_features` + `ml.baseline.build_rule_prediction`) qua `ThanhMlPipelineAdapter` vào hàng đợi nền không chặn MQTT; tự tạo sự kiện, dự đoán mốc `30s/60s/120s/final` và tự gọi LLM review khi `decision_status = 'uncertain'`. Nếu nhánh hiện tại chưa có đủ module `ml/` thì tự tắt an toàn (không làm sập server).
+  - `model`: tự động tải `ml.pipeline.create_pipeline()` khi Thành hoàn thiện mô hình RF/XGB (tự fallback an toàn nếu chưa có).
+- **Bật LLM Review cục bộ (`LLM_REVIEW_MODE` trong `.env`):**
+  - `off` *(mặc định)*: chưa gắn reviewer, `POST /internal/v1/llm/review` trả `503 SERVICE_UNAVAILABLE` và giữ nguyên ML gốc.
+  - `mock`: tự động gắn `llm.mock_reviewer.mock_review` của Phúc vào `app.state.llm_reviewer` (timeout `LLM_TIMEOUT_S=10` giây, ẩn danh hóa trước khi gọi).
+  - `real`: tự động tải `llm.reviewer.review` khi Phúc hoàn thiện L3 (nếu chưa có module thì tự fallback về `503` an toàn, không làm sập server).
 
 ### Bước 3 — Bắn thử gói MQTT v1 qua Mosquitto thật *(ESP32 giả lập)*
 Mở terminal mới tại thư mục gốc repo:
@@ -101,6 +109,24 @@ python -m backend.scripts.mqtt_publish_fixtures
 
 ```powershell
 python -m backend.scripts.mqtt_publish_fixtures --send-lwt
+```
+
+### Bước 4 — Phát lại kịch bản demo & dự phòng bảo vệ (`replay_demo.py`, M3B/M5/M6)
+Khi cần chạy chuỗi dài kích hoạt đủ mốc `30s/60s/120s/final` hoặc làm phương án dự phòng lúc mất kết nối ESP32:
+
+```powershell
+# Phát lại kịch bản chiên xào (155s) tua nhanh 5x (~31 giây) vào Mosquitto thật:
+python -m backend.scripts.replay_demo --scenario frying --speed 5
+
+# Phát lại kịch bản đông người / bí phòng (85s) tua nhanh 5x (kích hoạt câu hỏi Telegram):
+python -m backend.scripts.replay_demo --scenario occupied_room --speed 5
+
+# Phát lại từ bản export thật (readings.jsonl) hoặc trực tiếp từ SQLite DB đã thu:
+python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --speed 2
+
+# Xuất bản ghi replay ẩn danh đã kiểm tra để dự phòng M6 (chưa cần kết nối Broker):
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --keep-timestamps --export-jsonl demo_backup.jsonl --dry-run
 ```
 
 ---
@@ -148,25 +174,17 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "seq": 121,
       "uptime_ms": 121000,
       "timestamp": "2026-11-26T01:00:01.000Z",
-      "pm1": null,
       "pm25": null,
       "pm10": null,
-      "particles_gt_03": null,
-      "particles_gt_05": null,
-      "particles_gt_10": null,
-      "particles_gt_25": null,
-      "particles_gt_50": null,
-      "particles_gt_100": null,
       "voc_raw": null,
-      "nox_raw": null,
       "co2": null,
       "temperature": null,
       "humidity": null,
       "scd40_sample_at": null,
       "time_synced": true,
       "sensor_flags": {
-        "pms5003": "error",
-        "sgp41": "warming_up",
+        "sds011": "error",
+        "sgp40": "warming_up",
         "scd40": "stale"
       },
       "received_at": "2026-11-26T01:00:01.120Z"
@@ -180,25 +198,17 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
       "seq": 120,
       "uptime_ms": 120000,
       "timestamp": "2026-11-26T01:00:00.000Z",
-      "pm1": 8.0,
       "pm25": 12.0,
       "pm10": 18.0,
-      "particles_gt_03": 1100,
-      "particles_gt_05": 340,
-      "particles_gt_10": 90,
-      "particles_gt_25": 12,
-      "particles_gt_50": 2,
-      "particles_gt_100": 0,
       "voc_raw": 25000,
-      "nox_raw": 14000,
       "co2": 650.0,
       "temperature": 25.4,
       "humidity": 62.1,
       "scd40_sample_at": "2026-11-26T00:59:57.000Z",
       "time_synced": true,
       "sensor_flags": {
-        "pms5003": "ok",
-        "sgp41": "ok",
+        "sds011": "ok",
+        "sgp40": "ok",
         "scd40": "ok"
       },
       "received_at": "2026-11-26T01:00:00.120Z"

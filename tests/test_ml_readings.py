@@ -34,6 +34,9 @@ class MLReadingsTest(unittest.TestCase):
             self.fixture['reboot'],
         ])
         unavailable = result.by_node['N01'][1]
+        self.assertNotIn('nox_raw', MEASUREMENT_FIELDS)
+        self.assertNotIn('nox_raw', unavailable)
+        self.assertIn('sgp40', unavailable['sensor_flags'])
         self.assertTrue(all(unavailable[name] is None for name in MEASUREMENT_FIELDS))
         self.assertIsNone(unavailable['scd40_sample_at'])
 
@@ -78,7 +81,7 @@ class MLReadingsTest(unittest.TestCase):
             'key': {'node_id': 'N01', 'boot_id': 'B001', 'seq': 120},
             'kept': first, 'discarded': duplicate,
         }])
-        result.by_node['N01'][0]['sensor_flags']['pms5003'] = 'error'
+        result.by_node['N01'][0]['sensor_flags']['sds011'] = 'error'
         self.assertEqual([first, duplicate], original)
 
     def test_unsynced_not_backfilled_from_received_time_or_later_delivery(self):
@@ -91,7 +94,7 @@ class MLReadingsTest(unittest.TestCase):
         self.assertEqual(len(result.conflicts), 1)
 
     def test_omitted_values_become_null_and_real_zero_is_preserved(self):
-        packet = self.packet(pm25=0)
+        packet = self.packet(pm25=0, pm10=0)
         del packet['co2']
         del packet['timestamp']
         self.assertEqual(clean_readings([packet]).without_timestamp, 1)
@@ -100,7 +103,7 @@ class MLReadingsTest(unittest.TestCase):
         row = result.by_node['N01'][0]
         self.assertIsNone(row['co2'])
         self.assertEqual(row['pm25'], 0)
-        self.assertEqual(row['particles_gt_100'], 0)
+        self.assertEqual(row['pm10'], 0)
         self.assertNotIn('co2', packet)
 
     def test_invalid_timestamp_and_sync_state_fail_explicitly(self):

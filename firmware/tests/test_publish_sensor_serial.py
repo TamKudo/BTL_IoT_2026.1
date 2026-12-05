@@ -20,8 +20,7 @@ class SerialMqttPayloadTest(unittest.TestCase):
             timestamp='2026-12-02T03:00:00.000Z',
         )
         self.assertIsNone(payload['voc_raw'])
-        self.assertIsNone(payload['nox_raw'])
-        self.assertEqual(payload['sensor_flags']['sgp41'], 'error')
+        self.assertEqual(payload['sensor_flags']['sgp40'], 'error')
         TelemetryPayload.model_validate(payload)
 
 

@@ -15,7 +15,7 @@ Thư mục tài liệu chung cho đề tài nhận diện sớm nguồn phát th
 
 ## Contract dữ liệu/API
 
-Các module mới dùng draft v1 và fixture chung để phát triển song song. Prototype hiện chạy giao diện cũ. Xem [các bước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại) khi bắt đầu tích hợp.
+Các module dùng draft v1 và fixture chung cho cấu hình Nova SDS011 + SGP40 + SCD40. Kênh khí chỉ có VOC. Firmware prototype chạy giao diện cũ. Xem [các bước chuyển đổi](Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại) khi bắt đầu tích hợp.
 
 ## Cập nhật tài liệu
 

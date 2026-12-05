@@ -266,7 +266,7 @@ def format_status_text(
         state_txt = '🟢 Trực tuyến' if status.get('online') else '🔴 Ngoại tuyến'
         flags = status.get('sensor_flags') or {}
         flag_str = (
-            ' | '.join(f"{k.upper()}: {_FLAG_VI.get(flags.get(k, ''), '—')}" for k in ('pms5003', 'sgp41', 'scd40'))
+            ' | '.join(f"{k.upper()}: {_FLAG_VI.get(flags.get(k, ''), '—')}" for k in ('sds011', 'sgp40', 'scd40'))
             if flags
             else 'chưa có dữ liệu'
         )

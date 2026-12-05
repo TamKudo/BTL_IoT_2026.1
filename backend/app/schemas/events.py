@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import model_serializer, model_validator
+from pydantic import BeforeValidator, model_serializer, model_validator
 
 from backend.app.core.db import parse_utc
 from backend.app.schemas.common import (
+    SQLITE_MAX_INT,
     ContextModel,
     FiniteNum,
     IdStr,
@@ -33,7 +34,6 @@ class FeatureValues(StrictModel):
     pm10_peak: FiniteNum | None
     pm25_pm10_ratio: FiniteNum | None
     voc_raw_delta: FiniteNum | None
-    nox_raw_delta: FiniteNum | None
     co2_delta: FiniteNum | None
     temperature_delta: FiniteNum | None
     humidity_delta: FiniteNum | None
@@ -129,6 +129,47 @@ class PredictionOut(PredictionCreateIn):
 
 class PredictionIdOut(StrictModel):
     prediction_id: IdStr
+
+
+def _validate_confirmation_answer(value: Any) -> bool | int | str:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        if value < 0 or value > SQLITE_MAX_INT:
+            raise ValueError('Giá trị số câu trả lời phải là số nguyên không âm hợp lệ')
+        return value
+    if isinstance(value, str):
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError('Câu trả lời không được để trống')
+        if len(trimmed) > 200:
+            raise ValueError('Câu trả lời không được vượt quá 200 ký tự')
+        return trimmed
+    raise ValueError('Câu trả lời phải là số nguyên không âm, boolean hoặc chuỗi ký tự ngắn (1–200 ký tự)')
+
+
+ConfirmationAnswer = Annotated[bool | int | str, BeforeValidator(_validate_confirmation_answer)]
+
+
+class PredictionConfirmationIn(StrictModel):
+    answer: ConfirmationAnswer
+    confirmed_source_label: SourceLabel | None = None
+    context_patch: ContextModel | None = None
+    answered_at: UtcTimestamp | None = None
+
+
+class PredictionConfirmationRecord(StrictModel):
+    answer: ConfirmationAnswer
+    confirmed_source_label: SourceLabel | None = None
+    context_patch: ContextModel | None = None
+    answered_at: UtcTimestamp
+    recorded_at: UtcTimestamp
+
+
+class PredictionConfirmationOut(StrictModel):
+    prediction_id: IdStr
+    event_id: IdStr
+    confirmation: PredictionConfirmationRecord | None
 
 
 class _EventBase(EventCreateIn):

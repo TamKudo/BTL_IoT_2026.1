@@ -4,24 +4,57 @@ Phúc phụ trách dashboard. Dùng [fixture API](../contracts/fixtures/rest_api
 
 MVP lấy dữ liệu bằng polling từ `/api/v1`. Chi tiết endpoint, lọc, phân trang và trạng thái lỗi nằm trong [contract](../docs/Data_API_Contract.md).
 
-## Xem giao diện
+## Chạy thử
 
-Từ thư mục gốc repo, chạy:
+Cần Node.js 20.19+ hoặc 22.12+ (bản LTS). Chạy trong thư mục `frontend/`:
 
 ```powershell
-python -m http.server 5173 --directory frontend
+npm install
+Copy-Item .env.example .env.local
+npm run dev
 ```
 
-Mở `http://127.0.0.1:5173`. Trang tự thử kết nối backend v1 tại
-`http://127.0.0.1:8000` bằng token đang ở ô nhập. Nếu token hoặc địa chỉ khác,
-nhập lại rồi bấm **Kết nối dữ liệu thật**. Trang đọc node `N01` mỗi 2 giây,
-hiện PM2.5/PM10 từ SDS011, CO₂/độ ẩm từ SCD40, thời điểm mẫu SCD40 và hai biểu đồ gần đây. SCD40 tạo mẫu mới
-khoảng 5 giây/lần; các gói MQTT ở giữa có thể lặp lại cùng số đo. Nhãn
-**Mẫu cũ** xuất hiện nếu thời điểm mẫu cách hiện tại hơn 15 giây.
-Chỉ bấm **Xem dữ liệu mẫu** khi cần xem giao diện minh họa; số liệu đó không
-phải dữ liệu thời gian thực.
-Backend cho phép origin `http://127.0.0.1:5173` trong cấu hình CORS mặc định.
-Token do người dùng nhập chỉ giữ trong bộ nhớ của tab, không lưu vào localStorage.
-Ở môi trường phát triển, ô token được điền sẵn mã mẫu `dev-home-h01` từ
-`.env.example`; thay mã này khi dùng dữ liệu thật hoặc triển khai ra mạng khác.
-Để chạy backend trên máy này, dùng `.\backend\run-dev.cmd` từ thư mục gốc.
+Mở `http://localhost:5173`. Muốn đọc backend thật thì chạy backend theo [backend/README.md](../backend/README.md) (`seed_fixtures` rồi `uvicorn`), giữ `VITE_USE_MOCK=false` và `VITE_API_TOKEN=dev-home-h01` trong `.env.local`. Để trống token hoặc đặt `VITE_USE_MOCK=true` thì dashboard đọc fixture trong `contracts/`, không cần backend.
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | Địa chỉ backend |
+| `VITE_API_TOKEN` | trống | Token hộ demo; trống thì dùng mock |
+| `VITE_HOME_ID` | `H01` | Hộ hiển thị |
+| `VITE_USE_MOCK` | `false` | `true` để dùng fixture |
+| `VITE_POLL_MS` | `5000` | Chu kỳ gọi lại API của tab Tổng quan (ms) |
+
+`.env.local` đã được Git bỏ qua; không commit token.
+
+## Kiểm thử
+
+Trạng thái Online/Offline lấy nguyên từ backend: backend tự chuyển Offline khi nhận LWT hoặc sau 30 giây không có telemetry. Dashboard gọi lại mỗi 5 giây, nên sau khi rút điện ESP32 thẻ chuyển Offline trong khoảng 30–35 giây.
+
+
+```powershell
+npm test
+npm run build
+```
+
+## Cấu trúc
+
+| File | Vai trò |
+|---|---|
+| `src/api/client.js` | Gọi REST v1: Bearer token, đọc hết các trang theo `next_cursor`, chuẩn hóa lỗi `{"error": {code, message}}` |
+| `src/api/mock.js` | API giả lập từ fixture, cùng chữ ký và cùng mã lỗi với API thật (`NOT_FOUND`, `NO_REPORT`) |
+| `src/api/errors.js` | `ApiError` và câu thông báo lỗi tiếng Việt |
+| `src/lib/format.js` | `null` → "—", giờ Việt Nam, tên nhãn tiếng Việt, đơn vị, confidence, tuần bắt đầu thứ Hai |
+| `src/App.jsx` | Khung tab; tab mặc định là Tổng quan |
+| `src/components/Overview.jsx` | Tab Tổng quan: gọi lại trạng thái và số đo mới nhất mỗi `VITE_POLL_MS`, nút "Làm mới", giữ số liệu cũ kèm cảnh báo khi mất backend |
+| `src/components/NodeCard.jsx` | Thẻ một nút: Online/Offline theo backend, cờ 3 cảm biến (SDS011, SGP40, SCD40), 6 ô số đo, nhắc khi số đo cũ hơn 30 giây hoặc chưa đồng bộ giờ |
+| `src/components/SensorTrends.jsx` | Xu hướng CO₂ và độ ẩm từ 60 gói gần nhất; loại mẫu SCD40 lặp theo `scd40_sample_at`, hiển thị tuổi mẫu và mức thay đổi |
+| `src/lib/poller.js`, `src/lib/usePolling.js` | Gọi lặp không chồng lệnh (đếm chu kỳ từ lúc lượt trước xong), bỏ kết quả của lượt đã hủy |
+| `src/lib/nodeHealth.js` | Diễn giải trạng thái nút và cờ cảm biến thành chữ + màu |
+
+## Tiến độ
+
+- [x] D1 Khung, lớp gọi API, mock, hàm định dạng
+- [x] D2 Tổng quan (polling trạng thái và số đo mới nhất)
+- [ ] D3 Lịch sử (biểu đồ, vùng nhãn và sự kiện)
+- [ ] D4 Sự kiện (dự đoán 30/60/120 giây, giải thích LLM, xác nhận)
+- [ ] D5 Báo cáo tuần

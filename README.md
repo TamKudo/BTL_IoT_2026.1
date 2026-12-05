@@ -1,73 +1,66 @@
-# Hệ thống IoT nhận diện nguồn phát thải trong nhà
+﻿# Hệ thống IoT nhận diện nguồn phát thải trong nhà
 
-Demo một ESP32, ba cảm biến **SDS011 + SGP40 + SCD40**, Mosquitto MQTT, FastAPI, SQLite, Telegram Bot và dashboard tĩnh. Làm việc trong PowerShell tại thư mục gốc repo. Firmware đang dùng environment PlatformIO `sensor-node`; `esp32dev` là prototype cũ.
+Demo một ESP32 với **SDS011 + SGP40 + SCD40**, Mosquitto MQTT, FastAPI, SQLite, Telegram Bot và dashboard React/Vite. Contract v1 hiện dùng tên cảm biến thật: `sensor_flags.sds011`, `sgp40`, `scd40`; SDS011 gửi PM2.5/PM10, SGP40 gửi VOC raw, SCD40 gửi CO₂/nhiệt độ/độ ẩm. Xem [contract](docs/Data_API_Contract.md) và [tài liệu firmware](firmware/SENSOR_NODE.md).
 
-## Sơ đồ và dữ liệu
+## Chuẩn bị trên Windows PowerShell
 
-| Cảm biến | Kết nối ESP32 | Dữ liệu |
-|---|---|---|
-| SDS011 | TX → D16 (RX2), RX → D17 (TX2), nguồn 5V, GND chung | PM2.5, PM10 |
-| SGP40 | SDA → D21, SCL → D22, nguồn 3V3, GND chung | VOC raw, I²C 0x59 |
-| SCD40 | SDA → D21, SCL → D22, nguồn 3V3, GND chung | CO₂, nhiệt độ, độ ẩm, I²C 0x62 |
-
-Trước khi nối SDS011 TX vào D16, xác nhận mức HIGH tại D16 không vượt 3,3V hoặc dùng chuyển mức/chia áp. Rút nguồn khi đổi dây. SGP40 và SCD40 dùng chung bus vì địa chỉ I²C khác nhau.
-
-**Tương thích contract v1:** khóa `sensor_flags.pms5003` biểu thị SDS011 và `sensor_flags.sgp41` biểu thị SGP40. Với phần cứng này, `pm1`, toàn bộ `particles_gt_*` và `nox_raw` là `null`. Xem [Data API Contract](docs/Data_API_Contract.md). Fixture trong `contracts/fixtures` là dữ liệu giả lập cũ, không phải mẫu cảm biến thực.
-
-## Chuẩn bị lần đầu
-
-Cần Python 3.12, PlatformIO CLI, Mosquitto và Windows PowerShell. Nếu `python` trỏ nhầm Python MSYS2, dùng `py -3.12`. Các lệnh dưới đây giả định đang ở thư mục gốc.
+Chạy tại thư mục gốc repo. Cần Python 3.12, Node.js 20.19+ hoặc 22.12+, PlatformIO CLI và Mosquitto.
 
 ```powershell
 py -3.12 -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 if (-not (Test-Path firmware\src\config.h)) { Copy-Item firmware\src\config.example.h firmware\src\config.h }
+cd frontend
+& 'C:\Program Files\nodejs\npm.cmd' ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+cd ..
 ```
 
-Điền Wi-Fi **2,4 GHz** và IP LAN của laptop vào `firmware/src/config.h`; điền cấu hình backend vào `.env`. Đặt `MQTT_ENABLED=true`, `MQTT_HOST` trùng địa chỉ broker, `DB_PATH=indoor_v1.db`. Điền token Telegram cục bộ khi dùng bot. Không đưa mật khẩu, token hoặc chat ID vào Git hay chat.
-
-Nếu đã có `local\backend-venv\Scripts\python.exe` trên máy demo, có thể dùng Python đó thay `.venv\Scripts\python.exe` trong các lệnh tiếp theo.
+Trên máy demo có thể dùng `local\backend-venv\Scripts\python.exe` thay cho `.venv\Scripts\python.exe`. Điền Wi-Fi **2,4 GHz** và IP LAN của laptop vào `firmware/src/config.h`; điền `MQTT_ENABLED=true`, `MQTT_HOST`, `DB_PATH=indoor_v1.db` cùng token cục bộ vào `.env`. Trong `frontend/.env.local`, đặt `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=http://127.0.0.1:8000` và `VITE_API_TOKEN` bằng token có quyền xem nhà `H01`. Không commit mật khẩu, token hoặc chat ID.
 
 ## Chạy hệ thống
 
-Mỗi khối trong một cửa sổ PowerShell riêng, tại thư mục gốc. ESP32 phải dùng cùng mạng LAN với laptop; `ipconfig` cho biết IP LAN. Mosquitto mặc định thường chỉ nghe localhost, nên ESP32 cần một listener LAN. Ví dụ cấu hình broker cục bộ cho mạng thử nghiệm:
+Mỗi khối sau dùng một terminal PowerShell riêng, tại thư mục gốc.
+
+**1. Broker MQTT trên IP LAN.** Dùng `ipconfig` để xem IP hiện tại và thay vào lệnh listener. Mosquitto mặc định chỉ nghe localhost; ESP32 cần listener LAN. Ví dụ sau chỉ dùng trong mạng thử nghiệm tin cậy:
 
 ```powershell
 New-Item -ItemType Directory -Force local | Out-Null
-@'
-listener 1883
+@"
+listener 1883 192.168.1.92
 allow_anonymous true
-'@ | Set-Content local\mosquitto-demo.conf
-& 'C:\Program Files\mosquitto\mosquitto.exe' -c .\local\mosquitto-demo.conf -v
+"@ | Set-Content local\mosquitto-demo.conf
+& .\local\mosquitto\mosquitto.exe -c .\local\mosquitto-demo.conf -v
 ```
 
-Chỉ dùng cấu hình anonymous trong LAN thử nghiệm tin cậy. Nếu cổng 1883 đã được service Mosquitto chiếm, dùng service đã cấu hình LAN hoặc dừng service theo hướng dẫn quản trị Windows. Đặt cùng IP broker trong `.env` và `firmware/src/config.h`; nếu bị chặn, mở TCP 1883 trong Windows Firewall.
+Nếu Mosquitto không nằm trong `local\mosquitto`, dùng đường dẫn cài trên máy, ví dụ `C:\Program Files\mosquitto\mosquitto.exe`. Đảm bảo ESP32 và laptop cùng LAN, cổng TCP 1883 được phép qua firewall và `MQTT_HOST` trong hai cấu hình đều là IP LAN.
 
-Backend:
+**2. Backend nhận MQTT và lưu SQLite:**
 
 ```powershell
 & .\.venv\Scripts\python.exe -m uvicorn backend.app.api.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Dashboard:
+**3. Dashboard React/Vite:**
 
 ```powershell
-& .\.venv\Scripts\python.exe -m http.server 5173 --directory frontend
+cd frontend
+& 'C:\Program Files\nodejs\npm.cmd' run dev
 ```
 
-Telegram Bot (chỉ chạy sau khi đã điền `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_HOMES_JSON`, `BACKEND_BOT_TOKEN` trong `.env`):
+Mở `http://localhost:5173`. Trang Tổng quan hiện PM2.5/PM10, CO₂, nhiệt độ, độ ẩm, cờ cảm biến và xu hướng CO₂/độ ẩm. Giao diện lấy dữ liệu từ backend theo chu kỳ cấu hình `VITE_POLL_MS`; SCD40 có mẫu mới khoảng mỗi 5 giây. Xem [hướng dẫn frontend](frontend/README.md).
+
+**4. Telegram Bot** (nếu đã cấu hình token trong `.env`):
 
 ```powershell
 $env:PYTHONIOENCODING='utf-8'
 & .\.venv\Scripts\python.exe -u -m backend.bot.main
 ```
 
-Mở `http://127.0.0.1:5173`, nhập API URL `http://127.0.0.1:8000` và bearer token có quyền xem nhà `H01`. API docs: `http://127.0.0.1:8000/docs`. Xem gói MQTT bằng `& 'C:\Program Files\mosquitto\mosquitto_sub.exe' -h <IP_LAN> -t 'iot/v1/#' -v` trong terminal riêng.
+## Build, nạp và đọc ESP32
 
-## Build, nạp và đọc cảm biến
-
-Đổi `COM5` theo cổng thật trong Device Manager. Đóng Serial Monitor trước khi nạp. PlatformIO tự tải thư viện/toolchain đã khai báo trong `firmware/platformio.ini`.
+Đấu SDS011 TX → D16, RX → D17, nguồn 5V; SGP40 và SCD40 cùng SDA → D21, SCL → D22, nguồn 3V3; tất cả chung GND. Trước khi nối SDS011 TX, xác nhận mức HIGH tại D16 không vượt 3,3V hoặc dùng chuyển mức. Rút nguồn khi đổi dây.
 
 ```powershell
 cd firmware
@@ -76,27 +69,18 @@ pio run -e sensor-node -t upload --upload-port COM5
 pio device monitor -p COM5 -b 115200
 ```
 
-Quay lại repo bằng `cd ..`. Trên máy demo nếu `pio` chưa có trong PATH, dùng `& 'C:\Users\minht\.platformio\penv\Scripts\pio.exe'` thay `pio`. Có thể đọc log giới hạn 15 giây từ thư mục gốc:
+Đổi COM5 thành cổng thực. Đóng Serial Monitor trước khi upload. Trên máy demo nếu `pio` chưa có trong PATH, dùng `& 'C:\Users\minht\.platformio\penv\Scripts\pio.exe'` thay cho `pio`.
 
-```powershell
-& 'C:\Users\minht\.platformio\penv\Scripts\python.exe' firmware\scripts\read_serial.py COM5 15
-```
-
-Log `SDS011 PM2.5/PM10` là số đo bụi. SGP40 cần ACK ở `0x59`; SCD40 cần phản hồi ở `0x62`. Log firmware hiện ghi `SCD40` cho kênh CO₂. `not responding` nghĩa là chưa có mẫu mới từ cảm biến đó; kiểm tra nguồn 3V3, GND chung, SDA/D21, SCL/D22 và tiếp xúc chân trước khi dùng dữ liệu.
-
-## Kiểm tra luồng và kiểm thử
+## Kiểm thử
 
 ```powershell
 & .\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
 & .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 & .\.venv\Scripts\python.exe contracts/check_fixtures.py
-ruff check backend/app backend/tests
+& .\.venv\Scripts\ruff.exe check backend/app backend/tests
+cd frontend
+& 'C:\Program Files\nodejs\npm.cmd' test
+& 'C:\Program Files\nodejs\npm.cmd' run build
 ```
 
-`ruff` cần có trong PATH. Dữ liệu fixture chỉ để thử API; nếu cần nạp mẫu, dùng DB riêng để không lẫn dữ liệu thật:
-
-```powershell
-& .\.venv\Scripts\python.exe -m backend.scripts.seed_fixtures --db local\fixture-demo.db
-```
-
-Tài liệu chi tiết: [backend](backend/README.md), [firmware](firmware/SENSOR_NODE.md), [frontend](frontend/README.md), [kiến trúc](docs/BACKEND_ARCHITECTURE.md), [schema DB](docs/DATABASE_SCHEMA.md).
+Chi tiết backend: [backend/README.md](backend/README.md). Tài liệu kiến trúc: [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md).

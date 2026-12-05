@@ -1,17 +1,17 @@
 # AGENTS.md — Quy tắc làm việc cho AI Coding Agent (BTL IoT Nhóm 10)
 
-File này định nghĩa các nguyên tắc bắt buộc khi AI agent hỗ trợ phát triển dự án **Hệ thống IoT nhận diện sớm nguồn phát thải trong nhà** (mảng Backend & Data Engineering — nhánh `thuynd/*`).
+Mục 1 ghi bối cảnh chung cho mọi thành viên và AI agent của dự án **Hệ thống IoT nhận diện sớm nguồn phát thải trong nhà**. Các hướng dẫn triển khai Backend & Data Engineering áp dụng cho phần backend, gồm các nhánh `thuynd/*`.
 
 ---
 
 ## 1. Bối cảnh dự án & Tài liệu nguồn (ĐỌC TRƯỚC KHI CODE)
 
-- **Phạm vi thực tế:** Đồ án môn học (còn 2–3 tuần), demo với **1 nút ESP32** (SDS011 + SGP40 + SCD40) chạy trên 1 laptop Windows: **Python 3.12 + FastAPI + SQLite (WAL) + Mosquitto MQTT + Telegram Bot (Long Polling)**. Contract v1 giữ khóa cờ lịch sử `pms5003` và `sgp41` cho SDS011 và SGP40.
+- **Phạm vi thực tế:** Đồ án môn học (còn 2–3 tuần), demo với **1 nút ESP32** (Nova SDS011 + SGP40 + SCD40) chạy trên 1 laptop Windows: **Python 3.12 + FastAPI + SQLite (WAL) + Mosquitto MQTT + Telegram Bot (Long Polling)**.
 - **Luôn đọc kỹ tài liệu gốc trước khi thiết kế hoặc viết code**, không tự suy đoán tên trường, mã lỗi hay quy tắc nghiệp vụ:
   - [docs/Data_API_Contract.md](docs/Data_API_Contract.md) & [contracts/v1.schema.json](contracts/v1.schema.json): nguồn chân lý về API, MQTT, mã lỗi và schema JSON v1.
   - [contracts/fixtures/](contracts/README.md): dữ liệu mẫu chuẩn dùng chung cho cả 4 thành viên.
   - [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md) & [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md): kiến trúc backend gọn nhẹ và đặc tả 9 bảng SQLite.
-  - [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) & [tests/integration/README.md](tests/integration/README.md): phân công thư mục và 5 kịch bản tích hợp v1.
+  - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md), [PLAN.md](PLAN.md), [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) và [tests/integration/README.md](tests/integration/README.md): cấu hình, kế hoạch, phân công và kịch bản tích hợp v1.
 
 ---
 

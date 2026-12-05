@@ -182,15 +182,10 @@ void publishTelemetry(uint32_t now) {
   doc["time_synced"] = synced;
   if (synced) doc["timestamp"] = utcAt(nowUtcMs);
   else doc["timestamp"] = nullptr;
-  doc["pm1"] = nullptr;
   if (freshSds) { doc["pm25"] = pm25; doc["pm10"] = pm10; }
   else { doc["pm25"] = nullptr; doc["pm10"] = nullptr; }
-  doc["particles_gt_03"] = nullptr; doc["particles_gt_05"] = nullptr;
-  doc["particles_gt_10"] = nullptr; doc["particles_gt_25"] = nullptr;
-  doc["particles_gt_50"] = nullptr; doc["particles_gt_100"] = nullptr;
   if (!sgpError) doc["voc_raw"] = vocRaw;
   else doc["voc_raw"] = nullptr;
-  doc["nox_raw"] = nullptr;
   if (fresh) {
     doc["co2"] = co2;
     doc["temperature"] = temperature;
@@ -201,8 +196,8 @@ void publishTelemetry(uint32_t now) {
   if (fresh && synced) doc["scd40_sample_at"] = utcAt(nowUtcMs - (now - scdSampleAt));
   else doc["scd40_sample_at"] = nullptr;
   JsonObject flags = doc["sensor_flags"].to<JsonObject>();
-  flags["pms5003"] = sdsFlag;  // Contract v1 name; physically SDS011.
-  flags["sgp41"] = sgpError ? "error" : "ok";  // Contract v1 name; physically SGP40.
+  flags["sds011"] = sdsFlag;
+  flags["sgp40"] = sgpError ? "error" : "ok";
   flags["scd40"] = scdFlag;
   String body;
   serializeJson(doc, body);

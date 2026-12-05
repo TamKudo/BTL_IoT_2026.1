@@ -4,7 +4,7 @@ Thành phụ trách phát hiện sự kiện, trích đặc trưng, phân loại
 
 Giữ pipeline tính đặc trưng dùng chung cho huấn luyện và suy luận. Tách dữ liệu theo sự kiện/hộ và đánh giá sớm từ thời điểm bắt đầu theo nhãn. Mốc vận hành realtime tính từ `detected_at`. Xem [contract](../docs/Data_API_Contract.md).
 
-Nhóm đã chọn Nova SDS011 cho hai kênh PM2.5 và PM10. Xây dựng đặc trưng bụi từ hai kênh này. Với readings từ SDS011, `pm1` và `particles_gt_*` là `null` nếu các trường đó còn xuất hiện trong dữ liệu. Fixture chung và bộ replay giả lập hiện dùng cờ cảm biến PMS5003 của [contract v1](../contracts/README.md).
+Nhóm đã chọn cấu hình phần cứng **Nova SDS011 + SGP40 + SCD40**. Schema v1, fixture chung, bộ đọc ML-01 và bộ replay giả lập đều đã đồng bộ sang cờ cảm biến `sensor_flags.sds011`, `sensor_flags.sgp40`, `sensor_flags.scd40`, chỉ giữ `pm25`, `pm10`, `voc_raw` và 11 đặc trưng `features_v1` (không còn `pm1`, `particles_gt_*`, `nox_raw`, `nox_raw_delta`). Xem [contract v1](../contracts/README.md).
 
 ## ML-01 · Đọc và làm sạch readings
 

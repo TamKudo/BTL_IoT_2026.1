@@ -10,7 +10,7 @@ chưa xác nhận ngày khởi đầu/kết thúc thực tế của nhóm.
 
 ## 1. Mục tiêu và phạm vi
 
-Xây dựng 3 nút ESP32 thu PM2.5, PM10, VOC/NOx raw, CO₂, nhiệt độ và độ ẩm rồi truyền về backend để gán nhãn, phát hiện sự kiện, phân loại nguồn và hiển thị kết quả. Nhóm chọn Nova SDS011 cho kênh bụi do không mua được PMS5003. Làm ổn định một nút trước khi nhân thành 3 nút. Có thể bắt đầu với 2 nút theo đề cương, nhưng cần lên lịch luân chuyển nếu thu ở ít nhất 3 nhà.
+Xây dựng 3 nút ESP32 thu PM2.5, PM10, VOC raw, CO₂, nhiệt độ và độ ẩm rồi truyền về backend để gán nhãn, phát hiện sự kiện, phân loại nguồn và hiển thị kết quả. Nhóm chọn Nova SDS011 cho kênh bụi do không mua được PMS5003. SGP40 thay SGP41 nên đợt thu mới bỏ kênh NOx. Làm ổn định một nút trước khi nhân thành 3 nút. Có thể bắt đầu với 2 nút theo đề cương, nhưng cần lên lịch luân chuyển nếu thu ở ít nhất 3 nhà.
 
 Các lớp nguồn: hương, chiên xào, nấu canh/luộc, hương muỗi, hóa chất tẩy rửa, đông người/bí phòng, ô nhiễm ngoài trời tràn vào. Thêm unknown để từ chối kết luận khi thiếu bằng chứng. Cần chốt cách lưu nền và nhiều nguồn theo contract; API nhãn hiện chỉ hỗ trợ một nguồn và trường details, chưa có biểu diễn đa nguồn chuẩn hóa.
 
@@ -23,7 +23,7 @@ Mốc tích hợp đầu tiên là thu dữ liệu đáng tin cậy, gán nhãn,
 Firmware chưa được biên dịch và kiểm tra trên phần cứng. Cần chuẩn bị PlatformIO Core/toolchain trước khi build firmware. Backend chưa có phân loại 7 lớp, Telegram, dashboard, báo cáo tuần hoặc LLM. Detector hiện chỉ là prototype và trả unknown. Cần kiểm thử HTTP và MQTT end-to-end trên môi trường triển khai và mạch thật.
 
 [Contract v1](docs/Data_API_Contract.md) và [fixture chung](contracts/README.md) đã có trong repo.
-Schema, topic và mã nhãn prototype cần chuyển đổi theo contract. Khi tích hợp SDS011, nhóm cần chốt cờ cảm biến bụi và cách chuyển đổi dữ liệu với các module dùng v1. Xem [phân công thư mục](docs/TEAM_WORKFLOW.md).
+Các module tích hợp SDS011 và SGP40 dùng topic, cờ chất lượng và mã nhãn của contract v1. Firmware prototype cần chuyển sang giao diện này. Xem [quy ước chuyển đổi](docs/Data_API_Contract.md#5-chuyển-từ-prototype-hiện-tại) và [phân công thư mục](docs/TEAM_WORKFLOW.md).
 HTTP server và MQTT worker giữ state detector riêng; trước mắt mỗi node chỉ đi qua một
 tiến trình ingest. State chưa phục hồi sau restart; chưa có quarantine hoặc lưu LWT.
 
@@ -35,7 +35,7 @@ tiến trình ingest. State chưa phục hồi sau restart; chưa có quarantine
 |---|---:|---:|---|
 | ESP32 DevKit dùng ESP32-WROOM-32 | 1 | 3 | Phù hợp cấu hình esp32dev hiện tại; nếu đổi S3/C3 phải sửa board và chân |
 | Nova SDS011 kèm cáp đúng đầu nối | 1 | 3 | PM2.5 và PM10 qua UART |
-| Module SGP41 | 1 | 3 | VOC/NOx raw; không thay bằng SGP40 nếu vẫn cần kênh NOx |
+| Module SGP40 | 1 | 3 | VOC raw qua I²C, địa chỉ `0x59` |
 | Module SCD40 | 1 | 3 | CO₂ thực, nhiệt độ, độ ẩm; không thay bằng cảm biến chỉ tính eCO₂ |
 | Nguồn USB 5 V 2 A ổn định | 1 | 3 | Mức dự phòng đề xuất, không phải dòng tiêu thụ cố định; kiểm tra đường cấp nguồn thực tế |
 | Cáp USB có truyền dữ liệu, đúng cổng ESP32 | 1 | 3 | Dùng nạp code và cấp nguồn khi thử |
@@ -54,17 +54,17 @@ Không cần relay/quạt điều khiển ở bản đầu vì đề cương t�
 
 | Thiết bị/tín hiệu | ESP32 DevKit WROOM-32 dự kiến | Điều kiện |
 |---|---|---|
-| SGP41 SDA + SCD40 SDA | GPIO21 | I²C dùng chung, pull-up về 3.3 V |
-| SGP41 SCL + SCD40 SCL | GPIO22 | Kiểm tra điện trở pull-up đã có trên hai module |
+| SGP40 SDA + SCD40 SDA | GPIO21 | I²C dùng chung, pull-up về 3.3 V |
+| SGP40 SCL + SCD40 SCL | GPIO22 | Kiểm tra điện trở pull-up đã có trên hai module |
 | SDS011 TX | GPIO16 / UART RX | UART 9600, 8N1, logic 3.3 V |
 | SDS011 RX | GPIO17 / UART TX | Dùng khi ESP32 cần gửi lệnh |
 | GND các module | GND chung | Bắt buộc khi dùng nguồn riêng |
 | SDS011 nguồn | Đường 5 V đủ dòng | Đối chiếu thứ tự chân với datasheet và cáp thực tế |
-| SGP41/SCD40 VIN | Theo đúng sơ đồ breakout | Chốt module trước khi đấu nguồn |
+| SGP40/SCD40 VIN | Theo đúng sơ đồ breakout | Chốt module trước khi đấu nguồn |
 
-SGP41 chip có nguồn 1.7–3.6 V; không suy ra rằng mọi module đều nhận 5 V. SCD40 chip hỗ trợ nguồn rộng hơn, nhưng cần kiểm tra cả mức I²C và dòng đỉnh. Nếu SCD40 dùng 3.3 V, bảo đảm bộ ổn áp cấp đủ dòng cho cả nó và ESP32; nếu module dùng 5 V, chỉ nối I²C trực tiếp khi module có chuyển mức phù hợp. Không kéo SDA/SCL của ESP32 lên 5 V. Không nối chồng hai nguồn 5 V vào board nếu chưa rõ mạch bảo vệ.
+Chip SGP40 dùng nguồn 1.7–3.6 V. Kiểm tra sơ đồ breakout để chọn điện áp VIN. SCD40 chip hỗ trợ nguồn rộng hơn, nhưng cần kiểm tra cả mức I²C và dòng đỉnh. Nếu SCD40 dùng 3.3 V, bảo đảm bộ ổn áp cấp đủ dòng cho cả nó và ESP32; nếu module dùng 5 V, chỉ nối I²C trực tiếp khi module có chuyển mức phù hợp. Không kéo SDA/SCL của ESP32 lên 5 V. Không nối chồng hai nguồn 5 V vào board nếu chưa rõ mạch bảo vệ.
 
-SCD40 cập nhật định kỳ khoảng 5 giây, không tạo một phép đo CO₂ mới mỗi giây. SDS011 phát khung UART 1 Hz khi chạy liên tục. Cần xác nhận thời gian ổn định sau khi bật hoặc đánh thức SDS011 trong đợt thử phần cứng. SGP41 cần conditioning khoảng 10 giây theo trình tự nhà sản xuất; không vượt thời gian conditioning quy định. Conditioning không đồng nghĩa với mọi chỉ số khí đã ổn định hoàn toàn.
+SCD40 cập nhật định kỳ khoảng 5 giây, không tạo một phép đo CO₂ mới mỗi giây. SDS011 phát khung UART 1 Hz khi chạy liên tục. Cần xác nhận thời gian ổn định sau khi bật hoặc đánh thức SDS011 trong đợt thử phần cứng. Với SGP40, gọi lệnh `sgp40_measure_raw_signal` theo nhịp 1 Hz và chờ mẫu theo datasheet. Theo dõi độ ổn định VOC khi mới bật để xác định lúc đánh dấu `warming_up`.
 
 ## 4. Firmware phải code những gì
 
@@ -73,7 +73,7 @@ SCD40 cập nhật định kỳ khoảng 5 giây, không tạo một phép đo C
 | Cấu hình nút | home_id, node_id, room_id, Wi-Fi, broker, firmware_version, schema_version; cấu hình ngoài mã nguồn/NVS | Có cấu hình compile-time cơ bản | P0 |
 | Khởi động và tự kiểm tra | Reset reason, kiểm tra I²C/UART, trạng thái từng sensor, nhận diện sensor lỗi; vẫn chạy khi một sensor hỏng | Còn thiếu self-test đầy đủ | P0 |
 | Nova SDS011 | Parser khung UART 10 byte, kiểm tra đầu/cuối khung và checksum, giải mã PM2.5/PM10, xử lý mất đồng bộ và quá hạn | Prototype đang dùng parser PMS5003 | P0 |
-| SGP41 | Conditioning đúng thời gian, đo raw 1 Hz, CRC, VOC/NOx, bù T/RH, cờ dùng T/RH mặc định | Có giao tiếp ban đầu, cần kiểm tra và phục hồi lỗi | P0 |
+| SGP40 | Đọc một giá trị VOC raw mỗi giây, kiểm tra CRC và bù nhiệt độ/độ ẩm. Ghi nhận khi phải dùng giá trị bù mặc định | Prototype dùng lệnh đo và chu trình conditioning của SGP41. Cần chuyển sang trình điều khiển SGP40 | P0 |
 | SCD40 | Start periodic, data-ready, CRC, đọc mỗi lần có số mới; lưu tuổi dữ liệu, cấu hình offset/ASC có chủ đích | Có giao tiếp ban đầu | P0 |
 | Lập lịch | Thu/phát 1 Hz, không bị reconnect chặn; ghi thời điểm từng phép đo và phát hiện trễ | Có vòng lặp cơ bản, còn delay | P0 |
 | Đồng bộ thời gian | NTP UTC, uptime monotonic, time_quality; xử lý trước sync và khi giờ nhảy | Có NTP; chưa lưu được gói chưa sync | P0 |
@@ -84,15 +84,15 @@ SCD40 cập nhật định kỳ khoảng 5 giây, không tạo một phép đo C
 | Giám sát | RSSI, free heap, reset reason, queue depth, dropped_samples, sensor error count, thời gian mẫu cuối | Chưa có | P0 |
 | Bảo mật | Credentials riêng từng nút, MQTT auth/TLS, kiểm tra chứng chỉ, không commit secret | Mới bỏ config.h khỏi Git | P1 |
 | Bảo trì | Cấu hình có version, factory reset, log mức độ, OTA có xác thực/rollback nếu cần | Chưa có | P1 |
-| Gas Index | VOC/NOx Index theo thuật toán Sensirion, vẫn giữ raw để nghiên cứu | Chưa có; tùy mục tiêu phân tích | P1 |
+| VOC Index | Tính từ VOC raw theo thuật toán Sensirion và lưu riêng giá trị raw | Chưa có; tùy mục tiêu phân tích | P1 |
 | Inference trên ESP32 | Model nhỏ, chuẩn hóa giống train, đo RAM/flash/latency, version model và fallback unknown | Chưa có; sau khi có model tốt | P2 |
 
 P0: hoàn thành trước thu chính thức. P1: hoàn thiện trước triển khai dài hạn, trong đó bảo mật phải hoàn thành trước khi mở hệ thống ra ngoài mạng lab. P2: mục tiêu mở rộng.
 
 ### Quy ước cần chốt trước khi nhân bản nút
 
-- SDS011 xuất PM2.5 và PM10 theo µg/m³. Khi dữ liệu đi qua cấu trúc còn giữ các trường `pm1` và `particles_gt_*`, biểu diễn các kênh SDS011 không đo bằng `null`.
-- CO₂: ppm; T: °C; RH: %RH; VOC/NOx raw: ticks, không coi là ppb hoặc chỉ số AQI.
+- SDS011 xuất PM2.5 và PM10 theo µg/m³ (`pm1` và `particles_gt_*` đã loại khỏi schema v1; khi đọc log prototype cũ còn các cột này thì bỏ qua hoặc giữ `null`).
+- CO₂ dùng ppm, nhiệt độ dùng °C, độ ẩm dùng %RH. `voc_raw` từ SGP40 là tín hiệu thô tính theo ticks (`nox_raw` và `features_v1.nox_raw_delta` đã loại khỏi schema v1).
 - Timestamp phép đo, timestamp gửi và timestamp backend nhận là ba đại lượng khác nhau. CO₂ được lặp trong gói 1 Hz phải có tuổi số đo và cờ có mẫu mới để không giả tăng số mẫu.
 - Chưa sync NTP: lưu riêng với boot_id/uptime/time_quality. Chỉ quy đổi UTC khi có cơ sở; không gán giờ nhận thành giờ đo cho dữ liệu phát lại.
 - Boot ID nên dùng UUID hoặc định danh đủ dài; khóa chống trùng gồm home_id/node_id/boot_id/seq. Bản prototype mới dùng giá trị ngẫu nhiên 32 bit, cần nâng cấp.
@@ -100,7 +100,7 @@ P0: hoàn thành trước thu chính thức. P1: hoàn thiện trước triển 
 
 ### Tách cấu trúc firmware
 
-Giữ main.cpp chỉ điều phối. Tách các module SensorSDS011, SensorSGP41, SensorSCD40, Scheduler, TimeService, Telemetry, MqttService, OfflineBuffer, HealthMonitor và ConfigStore. FreeRTOS chỉ dùng khi cần; ưu tiên state machine không chặn và queue rõ ràng trước.
+Giữ main.cpp chỉ điều phối. Tách các module SensorSDS011, SensorSGP40, SensorSCD40, Scheduler, TimeService, Telemetry, MqttService, OfflineBuffer, HealthMonitor và ConfigStore. FreeRTOS chỉ dùng khi cần; ưu tiên state machine không chặn và queue rõ ràng trước.
 
 ## 5. Backend và nghiên cứu phải làm song song
 
@@ -109,7 +109,7 @@ Luồng hệ thống: cảm biến → ESP32 → MQTT → ingest/kiểm tra dữ
 1. Chốt schema và migration, lưu raw bất biến; thêm quarantine, trạng thái LWT, mất seq, lỗi sensor và dedup bền vững. SQLite phù hợp thử sớm; trước thu chính thức quyết định PostgreSQL/TimescaleDB và kiểm thử khối lượng ghi thực.
 2. Telegram: bắt đầu/kết thúc sự kiện, chọn nguồn, số lượng, cửa/quạt/hút mùi/số người, xác nhận và sửa nhãn; lưu UTC và múi giờ hiển thị Asia/Ho_Chi_Minh. Quản lý token ngoài Git.
 3. Detector đa biến có mức nền theo node, ngưỡng và thời gian kết thúc có hysteresis. Phải phục hồi state sau restart và xử lý late/out-of-order data.
-4. Trích đặc trưng đỉnh, độ dốc, diện tích tăng trên nền, thời lượng, tỷ lệ đỉnh PM2.5/PM10 và thay đổi VOC/NOx/CO₂/T/RH. Tách rõ đặc trưng online dùng được tại 30/60/120 giây với đặc trưng chỉ biết khi sự kiện kết thúc.
+4. Trích đặc trưng đỉnh, độ dốc, diện tích tăng trên nền, thời lượng, tỷ lệ đỉnh PM2.5/PM10 và thay đổi VOC, CO₂, nhiệt độ, độ ẩm. Tách rõ đặc trưng online dùng được tại 30/60/120 giây với đặc trưng chỉ biết khi sự kiện kết thúc.
 5. Baseline rule-based rồi RF; thử XGBoost nếu đem lại lợi ích. Lưu version pipeline, tham số, nhãn và model. Đánh giá độ tin cậy/calibration; hỗ trợ unknown và nhiều nguồn.
 6. Dashboard: lịch sử/realtime, nguồn và confidence, cờ chất lượng, offline, gap, queue backlog; có chế độ phát lại dữ liệu demo.
 7. LLM chỉ nhận đặc trưng đã ẩn danh khi khó phân loại, có timeout và lưu audit; không điều khiển thiết bị. Khi hỏi Telegram phải ghi câu trả lời bổ sung và tách nó khỏi ground truth đánh giá độc lập.
@@ -182,14 +182,14 @@ Các ngưỡng dưới đây là mục tiêu kỹ thuật đề xuất, cần ch
 
 1. Chụp/ghi model chính xác của ESP32 và breakout dự định mua; kiểm tra sơ đồ nguồn rồi chốt BOM cho 1 nút.
 2. Khởi tạo PlatformIO Core/toolchain, build firmware hiện tại và xử lý dependency/API nếu có lỗi.
-3. Thêm parser SDS011. Thử riêng SDS011, SGP41 và SCD40 rồi ghép một nút để kiểm tra warm-up và cờ dữ liệu mới/cũ.
+3. Thêm parser SDS011 và trình điều khiển SGP40. Thử riêng SDS011, SGP40 và SCD40 rồi ghép một nút để kiểm tra giai đoạn khởi động và cờ dữ liệu mới/cũ.
 4. Sửa firmware thành module, hoàn thiện timestamp, queue/PUBACK và health telemetry.
 5. Dựng broker/DB trên máy thật; xác nhận một bản ghi từ sensor đến DB, thử mất mạng/phát lại.
 6. Hoàn thiện Telegram tối thiểu rồi chạy pilot; chỉ nhân 3 nút và thu chính thức sau khi qua mốc QA.
 
 ## 11. Nguồn kỹ thuật
 
-- SGP41, nguồn cấp và trình tự hoạt động: https://sensirion.com/resource/datasheet/sgp41
+- [Datasheet Sensirion SGP40](https://sensirion.com/media/documents/296373BB/6203C5DF/Sensirion_Gas_Sensors_Datasheet_SGP40.pdf) mô tả nguồn cấp, lệnh đo và cách bù nhiệt độ/độ ẩm.
 - SCD4x, chu kỳ đo và đặc tính điện: https://sensirion.com/en/media/documents/E0F04247/631EF271/CD_DS_SCD40_SCD41_Datasheet_D1.pdf
 - [Datasheet Nova Fitness SDS011 v1.4](https://www-sd-nf.oss-cn-beijing.aliyuncs.com/%E5%AE%98%E7%BD%91%E4%B8%8B%E8%BD%BD/SDS011%20laser%20PM2.5%20sensor%20specification-V1.4.pdf#page=6) mô tả nguồn, các chân và khung UART.
 

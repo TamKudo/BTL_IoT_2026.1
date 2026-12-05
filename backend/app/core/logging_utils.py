@@ -5,7 +5,7 @@ import json
 import logging
 import threading
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
@@ -23,7 +23,7 @@ class _UtcFormatter(logging.Formatter):
     """Formats log timestamps as 24-char ISO 8601 UTC to match SQLite timestamps."""
 
     def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
-        dt = datetime.fromtimestamp(record.created, tz=timezone.utc)
+        dt = datetime.fromtimestamp(record.created, tz=UTC)
         return format_utc(dt)
 
 

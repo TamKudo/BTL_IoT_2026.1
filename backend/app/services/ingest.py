@@ -25,10 +25,8 @@ MAX_FUTURE_SKEW_S = 60
 
 TELEMETRY_SCALAR_COLS: tuple[str, ...] = (
     'node_id', 'boot_id', 'seq', 'home_id', 'room_id', 'schema_version', 'uptime_ms',
-    'pm1', 'pm25', 'pm10',
-    'particles_gt_03', 'particles_gt_05', 'particles_gt_10',
-    'particles_gt_25', 'particles_gt_50', 'particles_gt_100',
-    'voc_raw', 'nox_raw', 'co2', 'temperature', 'humidity',
+    'pm25', 'pm10',
+    'voc_raw', 'co2', 'temperature', 'humidity',
 )
 _INSERT_COLS = (
     *TELEMETRY_SCALAR_COLS,

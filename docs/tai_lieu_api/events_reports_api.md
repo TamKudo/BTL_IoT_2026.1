@@ -85,7 +85,6 @@
         "pm10_peak": 46,
         "pm25_pm10_ratio": 0.85,
         "voc_raw_delta": 230,
-        "nox_raw_delta": null,
         "co2_delta": 180,
         "temperature_delta": 0.5,
         "humidity_delta": 0.9,
@@ -143,6 +142,69 @@
 
 ---
 
+### 3A. Lưu phản hồi xác nhận câu hỏi LLM từ người dùng (F6 — Bot/LLM)
+- **Endpoint:** `POST /api/v1/predictions/{prediction_id}/confirmation`
+- **Auth:** `Authorization: Bearer <token>` (kiểm tra quyền truy cập `home_id` của sự kiện chứa dự đoán).
+- **Header tùy chọn:** `Idempotency-Key: <uuid>` (1–128 ký tự, chống bấm đúp nút trên Telegram).
+- **Request Body:**
+  - `answer` (**bắt buộc**, `integer >= 0 | boolean | string` 1–200 ký tự không rỗng): hỗ trợ trực tiếp nút gợi ý khoảng (`"1-3"`, `"4-6"`, `"8-10"`, `">10"`), số nguyên cụ thể (`4`, `0`), nút Có/Không (`true`, `false`), hoặc mã nguồn (`"frying"`).
+  - `confirmed_source_label` (`SourceLabel | null`, tùy chọn, mặc định `null`): mã nguồn trong 10 lớp v1 nếu người dùng xác nhận nguồn.
+  - `context_patch` (`ContextModel | null`, tùy chọn, mặc định `null`): ngữ cảnh có cấu trúc trích từ câu trả lời (`door_open`, `window_open`, `fan_on`, `hood_on`, `occupancy`). Khi người dùng chỉ bấm nút khoảng (vd `"4-6"`), để trống thay vì bịa 1 số `occupancy` cố định.
+  - `answered_at` (`string | null`, tùy chọn, ISO 8601 UTC `...Z`): bỏ trống thì Backend tự điền thời điểm UTC hiện tại.
+  - *Không gửi trường thừa hay PII (`chat_id`, tên hộ) — schema strict sẽ từ chối với `400 VALIDATION_ERROR`.*
+
+  Ví dụ (người dùng bấm nút gợi ý khoảng trên Telegram):
+  ```json
+  {
+    "answer": "4-6"
+  }
+  ```
+  Ví dụ (người dùng nhập số cụ thể kèm ngữ cảnh):
+  ```json
+  {
+    "answer": 4,
+    "confirmed_source_label": "occupied_room",
+    "context_patch": {"occupancy": 4, "window_open": false},
+    "answered_at": "2026-11-26T01:02:15Z"
+  }
+  ```
+- **Response `201 Created`** *(hoặc `200 OK` nếu retry trùng `Idempotency-Key` & trùng payload)*:
+  ```json
+  {
+    "prediction_id": "P_1a2b3c4d5e6f7a8b",
+    "event_id": "E_9f1b2c3d4e5f6a7b",
+    "confirmation": {
+      "answer": 4,
+      "confirmed_source_label": "occupied_room",
+      "context_patch": {"occupancy": 4, "window_open": false},
+      "answered_at": "2026-11-26T01:02:15.000Z",
+      "recorded_at": "2026-11-26T01:02:15.120Z"
+    }
+  }
+  ```
+- **Lỗi có thể trả:** `400 VALIDATION_ERROR` (sai kiểu `answer`, gửi trường thừa, hoặc dự đoán không phải `method="llm"` / không có `follow_up_question`), `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND` (không thấy `prediction_id`), `409 CONFLICT` (dự đoán đã được xác nhận trước đó hoặc trùng `Idempotency-Key` nhưng khác payload).
+- **Logic xử lý:**
+  1. Tìm `prediction_id` kèm `detected_events.home_id` (`404`), kiểm tra quyền hộ (`403`) và kiểm tra `method = "llm"` có `follow_up_question` khác rỗng (`400`).
+  2. Chạy trong transaction qua `run_idempotent()`: chỉ ghi vào cột `predictions.user_confirmation_json`, **không** ghi đè `predictions.source_label`, **không** chạm `label_sessions` (ground truth) và **không** thêm trường lạ vào `GET /api/v1/events/{event_id}` để giữ nguyên tương thích `contracts/v1.schema.json`.
+
+---
+
+### 3B. Đọc lại phản hồi xác nhận câu hỏi LLM của một dự đoán
+- **Endpoint:** `GET /api/v1/predictions/{prediction_id}/confirmation`
+- **Auth:** `Authorization: Bearer <token>` (kiểm tra quyền truy cập `home_id`).
+- **Response `200 OK`:**
+  ```json
+  {
+    "prediction_id": "P_1a2b3c4d5e6f7a8b",
+    "event_id": "E_9f1b2c3d4e5f6a7b",
+    "confirmation": null
+  }
+  ```
+  *(Khi đã có phản hồi, `confirmation` trả object đầy đủ giống response của `POST` ở mục 3A.)*
+- **Lỗi có thể trả:** `401 UNAUTHENTICATED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
+
+---
+
 ## Phần B — Internal API (`/internal/v1/*`)
 
 > Yêu cầu token vai trò **`service`** hoặc **`admin`** (trong `.env` demo: `dev-service`).
@@ -192,7 +254,6 @@
         "pm10_peak": 46,
         "pm25_pm10_ratio": 0.85,
         "voc_raw_delta": 230,
-        "nox_raw_delta": null,
         "co2_delta": 180,
         "temperature_delta": 0.5,
         "humidity_delta": 0.9,
@@ -229,7 +290,7 @@
     "feature_version": "features_v1",
     "features": {
       "as_of": "2026-11-26T01:01:03Z",
-      "values": { "...12 trường đặc trưng..." }
+      "values": { "...11 trường đặc trưng..." }
     },
     "source_label": "occupied_room",
     "confidence": 0.72,
@@ -269,7 +330,7 @@
     "feature_version": "features_v1",
     "features": {
       "as_of": "2026-11-26T01:01:03Z",
-      "values": { "...12 trường đặc trưng..." }
+      "values": { "...11 trường đặc trưng..." }
     },
     "top_candidates": [
       {"source_label": "occupied_room", "confidence": 0.72},

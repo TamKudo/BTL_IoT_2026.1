@@ -33,13 +33,11 @@ def payload_from_line(line: str, *, boot_id: str, seq: int, uptime_ms: int) -> d
         'home_id': 'H01', 'room_id': 'R01', 'node_id': 'N01',
         'boot_id': boot_id, 'seq': seq, 'uptime_ms': uptime_ms,
         'timestamp': timestamp, 'time_synced': True,
-        'pm1': None, 'pm25': None, 'pm10': None,
-        'particles_gt_03': None, 'particles_gt_05': None, 'particles_gt_10': None,
-        'particles_gt_25': None, 'particles_gt_50': None, 'particles_gt_100': None,
-        'voc_raw': None, 'nox_raw': None,
+        'pm25': None, 'pm10': None,
+        'voc_raw': None,
         'co2': int(co2), 'temperature': float(temperature), 'humidity': float(humidity),
         'scd40_sample_at': timestamp,
-        'sensor_flags': {'pms5003': 'error', 'sgp41': 'error', 'scd40': 'ok'},
+        'sensor_flags': {'sds011': 'error', 'sgp40': 'error', 'scd40': 'ok'},
     }
 
 

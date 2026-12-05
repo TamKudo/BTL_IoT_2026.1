@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +48,7 @@ def _cb_update(cb_id: str, chat_id: int, message_id: int, data: str) -> dict[str
 class TestBotHandlersAndApiClient(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.now_dt = datetime(2026, 11, 26, 1, 0, 0, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 0, 0, tzinfo=UTC)
         self.settings = Settings(
             quarantine_log_path=str(Path(self._tmp.name) / 'quarantine.jsonl'),
             api_tokens={'bot-tok': TokenInfo('bot1', 'bot', frozenset({'H01'}))},
@@ -110,7 +110,7 @@ class TestBotHandlersAndApiClient(unittest.TestCase):
         self.assertEqual(l1['label_quality'], 'uncertain')
 
         # 3. Open second concurrent session (incense) at 01:01:00Z
-        self.now_dt = datetime(2026, 11, 26, 1, 1, 0, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 1, 0, tzinfo=UTC)
         self.router.handle_update(_cb_update('cb-s2', 9001, 102, 'new_src:incense'))
         self.router.handle_update(_cb_update('cb-confirm-2', 9001, 102, 'draft:confirm'))
         all_labels = self.api.list_labels(home_id='H01', room_id='R01')
@@ -118,7 +118,7 @@ class TestBotHandlersAndApiClient(unittest.TestCase):
         l2 = next(x for x in all_labels if x['source_label'] == 'incense')
 
         # 4. End session 1 at 01:05:30Z -> completed with duration 5 phút 30 giây
-        self.now_dt = datetime(2026, 11, 26, 1, 5, 30, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 5, 30, tzinfo=UTC)
         self.router.handle_update(_cb_update('cb-end-1', 9001, 103, f"end:{l1['label_id']}:1"))
         self.assertIn('5 phút 30 giây', self.tg.edited[-1]['text'])
         self.assertIn('08:05:30 26/11', self.tg.edited[-1]['text'])
@@ -151,7 +151,7 @@ class TestBotHandlersAndApiClient(unittest.TestCase):
 
         # Update revision out-of-band (1 -> 2), then press stale rev-1 button.
         self.api.patch_label(created['label_id'], 1, label_quality='uncertain')
-        self.now_dt = datetime(2026, 11, 26, 1, 2, 0, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 2, 0, tzinfo=UTC)
         self.router.handle_update(_cb_update('cb-stale', 9001, 201, f"end:{created['label_id']}:1"))
         self.assertIn('đã thay đổi ở nơi khác', self.tg.edited[-1]['text'])
 

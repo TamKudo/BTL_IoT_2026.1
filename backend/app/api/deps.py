@@ -1,7 +1,7 @@
 """FastAPI dependency injection helpers for settings, DB, auth, and headers."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
@@ -26,7 +26,7 @@ def get_now(request: Request) -> datetime:
     clock = getattr(request.app.state, 'clock', None)
     if clock is not None:
         return clock()
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def get_current_token(

@@ -22,6 +22,9 @@ from backend.app.schemas import (
     EventPatchedOut,
     EventPatchIn,
     EventSummaryOut,
+    PredictionConfirmationIn,
+    PredictionConfirmationOut,
+    PredictionConfirmationRecord,
     PredictionCreateIn,
     PredictionIdOut,
     PredictionOut,
@@ -48,9 +51,17 @@ def _event_base_dict(row: sqlite3.Row) -> dict[str, Any]:
     return {**{c: row[c] for c in _EVENT_SCALAR_COLS}, 'label_ids': json.loads(row['label_ids_json'])}
 
 
+def _stored_features(features_json: str | None) -> dict[str, Any] | None:
+    if features_json is None:
+        return None
+    features = json.loads(features_json)
+    features['values'].pop('nox_raw_delta', None)
+    return features
+
+
 def _row_to_prediction(row: sqlite3.Row) -> PredictionOut:
     data: dict[str, Any] = {c: row[c] for c in _PRED_SCALAR_COLS}
-    data['features'] = json.loads(row['features_json'])
+    data['features'] = _stored_features(row['features_json'])
     if row['method'] == 'llm':
         data['explanation'] = row['explanation']
         data['follow_up_question'] = row['follow_up_question']
@@ -138,9 +149,7 @@ def patch_event(
         if row['status'] == 'closed':
             if payload.status == 'ongoing':
                 raise AppError('CONFLICT', 'Không thể mở lại sự kiện đã đóng')
-            stored_feat_json, _ = _normalize_features_json(
-                json.loads(row['features_json']) if row['features_json'] is not None else None
-            )
+            stored_feat_json, _ = _normalize_features_json(_stored_features(row['features_json']))
             if norm_end == row['end_at'] and next_feat_json == stored_feat_json:
                 return EventPatchedOut(event_id=event_id, status='closed')
             raise AppError('CONFLICT', 'Sự kiện đã đóng, không thể cập nhật với dữ liệu khác bản đã lưu')
@@ -235,6 +244,105 @@ def create_prediction(
     return PredictionIdOut.model_validate(resp_dict), replayed
 
 
+def save_prediction_confirmation(
+    db: Database,
+    token: TokenInfo,
+    prediction_id: str,
+    payload: PredictionConfirmationIn,
+    *,
+    idempotency_key: str | None = None,
+) -> tuple[PredictionConfirmationOut, bool]:
+    norm_answered_at = normalize_utc(payload.answered_at) if payload.answered_at is not None else None
+    ctx_patch = payload.context_patch.model_dump(mode='json') if payload.context_patch is not None else None
+    req_canonical: dict[str, Any] = {
+        'answer': payload.answer,
+        'confirmed_source_label': payload.confirmed_source_label,
+        'context_patch': ctx_patch,
+        'answered_at': norm_answered_at,
+    }
+
+    with db.transaction() as conn:
+        row = conn.execute(
+            'SELECT p.prediction_id, p.event_id, p.method, p.follow_up_question, '
+            'p.user_confirmation_json, e.home_id '
+            'FROM predictions p JOIN detected_events e ON e.event_id = p.event_id '
+            'WHERE p.prediction_id = ?',
+            (prediction_id,),
+        ).fetchone()
+        if row is None:
+            raise AppError('NOT_FOUND', f'Không tìm thấy dự đoán {prediction_id}')
+        require_home_access(token, row['home_id'])
+
+        question = row['follow_up_question']
+        if row['method'] != 'llm' or question is None or not str(question).strip():
+            raise AppError(
+                'VALIDATION_ERROR',
+                'Chỉ có thể lưu xác nhận cho dự đoán LLM có câu hỏi kèm theo (follow_up_question)',
+            )
+
+        def _save() -> dict[str, Any]:
+            if row['user_confirmation_json'] is not None:
+                raise AppError('CONFLICT', f'Dự đoán {prediction_id} đã được người dùng xác nhận trước đó')
+            now = now_utc_iso()
+            record = PredictionConfirmationRecord.model_validate({
+                'answer': payload.answer,
+                'confirmed_source_label': payload.confirmed_source_label,
+                'context_patch': ctx_patch,
+                'answered_at': norm_answered_at if norm_answered_at is not None else now,
+                'recorded_at': now,
+            })
+            record_dict = record.model_dump(mode='json')
+            record_json = json.dumps(record_dict, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            conn.execute(
+                'UPDATE predictions SET user_confirmation_json = ? WHERE prediction_id = ?',
+                (record_json, prediction_id),
+            )
+            return {
+                'prediction_id': prediction_id,
+                'event_id': row['event_id'],
+                'confirmation': record_dict,
+            }
+
+        resp_dict, replayed = run_idempotent(
+            conn,
+            caller_id=token.token_id,
+            route_key=f'POST /api/v1/predictions/{prediction_id}/confirmation',
+            idempotency_key=idempotency_key,
+            request_payload=req_canonical,
+            create_fn=_save,
+        )
+
+    return PredictionConfirmationOut.model_validate(resp_dict), replayed
+
+
+def get_prediction_confirmation(
+    db: Database,
+    token: TokenInfo,
+    prediction_id: str,
+) -> PredictionConfirmationOut:
+    with db.read() as conn:
+        row = conn.execute(
+            'SELECT p.prediction_id, p.event_id, p.user_confirmation_json, e.home_id '
+            'FROM predictions p JOIN detected_events e ON e.event_id = p.event_id '
+            'WHERE p.prediction_id = ?',
+            (prediction_id,),
+        ).fetchone()
+        if row is None:
+            raise AppError('NOT_FOUND', f'Không tìm thấy dự đoán {prediction_id}')
+        require_home_access(token, row['home_id'])
+
+    confirmation = (
+        PredictionConfirmationRecord.model_validate(json.loads(row['user_confirmation_json']))
+        if row['user_confirmation_json'] is not None
+        else None
+    )
+    return PredictionConfirmationOut(
+        prediction_id=row['prediction_id'],
+        event_id=row['event_id'],
+        confirmation=confirmation,
+    )
+
+
 def get_event_detail(db: Database, token: TokenInfo, event_id: str) -> EventOut:
     with db.read() as conn:
         row = conn.execute('SELECT * FROM detected_events WHERE event_id = ?', (event_id,)).fetchone()
@@ -248,7 +356,7 @@ def get_event_detail(db: Database, token: TokenInfo, event_id: str) -> EventOut:
 
     return EventOut.model_validate({
         **_event_base_dict(row),
-        'features': json.loads(row['features_json']) if row['features_json'] is not None else None,
+        'features': _stored_features(row['features_json']),
         'predictions': [_row_to_prediction(p).model_dump(mode='json') for p in pred_rows],
     })
 

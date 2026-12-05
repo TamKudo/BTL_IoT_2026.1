@@ -26,6 +26,7 @@ BOT_COMMANDS: list[dict[str, str]] = [
     {'command': 'new', 'description': 'Bắt đầu ghi nhận hoạt động mới'},
     {'command': 'active', 'description': 'Xem & kết thúc các phiên đang mở'},
     {'command': 'history', 'description': 'Xem 5 phiên gần nhất & sửa nhãn'},
+    {'command': 'questions', 'description': 'Xem câu hỏi xác nhận đang chờ'},
     {'command': 'status', 'description': 'Xem trạng thái nút ESP32 & số đo mới nhất'},
     {'command': 'help', 'description': 'Hướng dẫn sử dụng Bot'},
 ]
@@ -45,7 +46,7 @@ def main() -> None:
     tg = TelegramHttpClient(settings.telegram_bot_token)
     api = BackendApiClient(settings.backend_api_base_url, settings.backend_bot_token)
     router = BotRouter(settings, api, tg)
-    poller = TelegramPoller(tg, router)
+    poller = TelegramPoller(tg, router, poll_timeout_s=10, on_tick=router.dispatch_pending_followups)
     stop_event = threading.Event()
 
     def _on_stop(_signum: int, _frame: Any) -> None:
