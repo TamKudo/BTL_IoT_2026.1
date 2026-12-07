@@ -12,6 +12,8 @@ from dotenv import dotenv_values
 
 VALID_ROLES = frozenset({'user', 'bot', 'service', 'admin'})
 VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
+VALID_LLM_REVIEW_MODES = frozenset({'off', 'mock', 'real'})
+VALID_ML_PIPELINE_MODES = frozenset({'off', 'rule', 'model'})
 DEFAULT_CORS_ORIGINS = (
     'http://localhost:3000',
     'http://127.0.0.1:3000',
@@ -50,6 +52,8 @@ class Settings:
     mqtt_client_id: str = 'btl-iot-backend-v1'
     mqtt_keepalive_s: int = 60
     online_timeout_s: int = 30
+    ml_pipeline_mode: str = 'off'
+    llm_review_mode: str = 'off'
     llm_timeout_s: float = 10.0
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     api_tokens: Mapping[str, TokenInfo] = field(default_factory=dict)
@@ -124,6 +128,8 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         merged.update(env)
 
     online_timeout = int(merged.get('ONLINE_TIMEOUT_S', '30'))
+    ml_pipeline_mode = merged.get('ML_PIPELINE_MODE', 'off').strip().lower()
+    llm_review_mode = merged.get('LLM_REVIEW_MODE', 'off').strip().lower()
     llm_timeout = float(merged.get('LLM_TIMEOUT_S', '10'))
     mqtt_enabled = _parse_bool(merged.get('MQTT_ENABLED', 'false'), 'MQTT_ENABLED')
     mqtt_port = int(merged.get('MQTT_PORT', '1883'))
@@ -141,6 +147,10 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         )
     if log_level not in VALID_LOG_LEVELS:
         raise ValueError(f'Invalid LOG_LEVEL: {log_level!r}')
+    if llm_review_mode not in VALID_LLM_REVIEW_MODES:
+        raise ValueError(f'Invalid LLM_REVIEW_MODE: {llm_review_mode!r}')
+    if ml_pipeline_mode not in VALID_ML_PIPELINE_MODES:
+        raise ValueError(f'Invalid ML_PIPELINE_MODE: {ml_pipeline_mode!r}')
 
     raw_cors = merged.get('CORS_ORIGINS')
     cors_origins = (
@@ -162,6 +172,8 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         mqtt_client_id=merged.get('MQTT_CLIENT_ID', 'btl-iot-backend-v1').strip() or 'btl-iot-backend-v1',
         mqtt_keepalive_s=mqtt_keepalive_s,
         online_timeout_s=online_timeout,
+        ml_pipeline_mode=ml_pipeline_mode,
+        llm_review_mode=llm_review_mode,
         llm_timeout_s=llm_timeout,
         cors_origins=cors_origins,
         api_tokens=_parse_tokens(merged.get('API_TOKENS_JSON', '')),

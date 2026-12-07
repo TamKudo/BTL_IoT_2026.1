@@ -23,7 +23,12 @@ from backend.app.core.errors import AppError, ErrorCode
 from backend.app.core.logging_utils import get_logger, setup_logging
 from backend.app.core.responses import error_response, ok
 from backend.app.schemas import ReadingOut
-from backend.app.services.llm_review import LlmReviewerFn
+from backend.app.services.llm_review import LlmReviewerFn, resolve_llm_reviewer
+from backend.app.workers.ml_orchestrator import (
+    MlPipeline,
+    RealtimeMlOrchestrator,
+    resolve_ml_pipeline,
+)
 from backend.app.workers.mqtt_client import MqttWorker
 
 logger = get_logger('api')
@@ -88,6 +93,7 @@ def create_app(
     llm_reviewer: LlmReviewerFn | None = None,
     on_reading: Callable[[ReadingOut], None] | None = None,
     mqtt_worker: MqttWorker | None = None,
+    ml_pipeline: MlPipeline | None = None,
 ) -> FastAPI:
     resolved_settings = settings if settings is not None else load_settings()
     owns_db = db is None
@@ -97,20 +103,62 @@ def create_app(
     if init_logging:
         setup_logging(resolved_settings.log_path, resolved_settings.log_level)
 
+    resolved_reviewer = (
+        llm_reviewer if llm_reviewer is not None else resolve_llm_reviewer(resolved_settings.llm_review_mode)
+    )
+    resolved_ml_pipeline = (
+        ml_pipeline if ml_pipeline is not None else resolve_ml_pipeline(resolved_settings.ml_pipeline_mode)
+    )
+    resolved_orchestrator = (
+        RealtimeMlOrchestrator(
+            resolved_db,
+            resolved_settings,
+            pipeline=resolved_ml_pipeline,
+            llm_reviewer=resolved_reviewer,
+        )
+        if resolved_ml_pipeline is not None
+        else None
+    )
+
+    effective_on_reading: Callable[[ReadingOut], None] | None = on_reading
+    if resolved_orchestrator is not None:
+        if on_reading is None:
+            effective_on_reading = resolved_orchestrator.enqueue_reading
+        else:
+            def _chained_on_reading(reading: ReadingOut) -> None:
+                try:
+                    on_reading(reading)
+                finally:
+                    resolved_orchestrator.enqueue_reading(reading)
+
+            effective_on_reading = _chained_on_reading
+
     resolved_worker = mqtt_worker
     if resolved_worker is None and resolved_settings.mqtt_enabled:
-        resolved_worker = MqttWorker(resolved_settings, resolved_db, on_reading=on_reading)
+        resolved_worker = MqttWorker(resolved_settings, resolved_db, on_reading=effective_on_reading)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if resolved_orchestrator is not None:
+            resolved_orchestrator.start()
         if resolved_worker is not None:
             resolved_worker.start()
-        logger.info('Backend API started db=%s mqtt=%s', resolved_settings.db_path, resolved_worker is not None)
+        logger.info(
+            'Backend API started db=%s mqtt=%s ml_mode=%s ml_ready=%s llm_mode=%s llm_ready=%s',
+            resolved_settings.db_path,
+            resolved_worker is not None,
+            resolved_settings.ml_pipeline_mode,
+            resolved_orchestrator is not None,
+            resolved_settings.llm_review_mode,
+            resolved_reviewer is not None,
+        )
         try:
             yield
         finally:
             if resolved_worker is not None:
                 resolved_worker.stop()
+            if resolved_orchestrator is not None:
+                resolved_orchestrator.stop()
             if owns_db:
                 resolved_db.close()
             logger.info('Backend API stopped')
@@ -119,7 +167,8 @@ def create_app(
     app.state.settings = resolved_settings
     app.state.db = resolved_db
     app.state.clock = clock
-    app.state.llm_reviewer = llm_reviewer
+    app.state.llm_reviewer = resolved_reviewer
+    app.state.ml_orchestrator = resolved_orchestrator
     app.state.mqtt_worker = resolved_worker
 
     if resolved_settings.cors_origins:

@@ -7,6 +7,14 @@ from typing import Any, Protocol
 from backend.app.core.config import Settings, TelegramChatTarget
 from backend.app.core.db import now_utc_iso
 from backend.bot.api_client import BackendApiClient, BackendApiError
+from backend.bot.confirmations import (
+    FollowUpTracker,
+    build_confirmation_payload,
+    followup_question_keyboard,
+    format_confirmation_saved_text,
+    format_followup_question_text,
+    number_prompt_keyboard,
+)
 from backend.bot.keyboards import (
     SELECTABLE_SOURCES,
     LabelDraft,
@@ -67,6 +75,11 @@ class BotRouter:
         self._tg = tg
         self._now_utc = now_fn or now_utc_iso
         self._drafts: dict[str, LabelDraft] = {}
+        self._followups = FollowUpTracker(settings, api)
+        self._awaiting_number: dict[str, tuple[str, int | None]] = {}
+
+    def dispatch_pending_followups(self) -> int:
+        return self._followups.dispatch_all(self._tg.send_message)
 
     def _reply(
         self, chat_id: str, text: str, reply_markup: dict[str, Any] | None = None, *, message_id: int | None = None
@@ -115,12 +128,19 @@ class BotRouter:
 
         text = str(msg.get('text') or '').strip()
         cmd = text.split()[0].split('@')[0].lower() if text.startswith('/') else ''
+        if cmd:
+            self._awaiting_number.pop(chat_id, None)
+        elif chat_id in self._awaiting_number:
+            self._handle_number_reply(chat_id, msg, text)
+            return
+
         if cmd in {'/start', '/help'}:
             welcome = (
                 f'👋 Xin chào! Bot gán nhãn chất lượng không khí ({target.home_id} / {target.room_id}).\n'
                 '• /new — Bắt đầu ghi nhận hoạt động mới\n'
                 '• /active — Xem & kết thúc các phiên đang mở\n'
                 '• /history — Xem 5 phiên gần nhất & sửa nhãn\n'
+                '• /questions — Xem câu hỏi xác nhận đang chờ từ hệ thống\n'
                 '• /status — Xem trạng thái nút ESP32 & số đo mới nhất'
             )
             self._tg.send_message(chat_id, welcome, reply_markup=main_menu_keyboard())
@@ -130,12 +150,14 @@ class BotRouter:
             self._show_active(chat_id, target)
         elif cmd == '/history':
             self._show_history(chat_id, target)
+        elif cmd == '/questions':
+            self._show_pending_questions(chat_id, target)
         elif cmd == '/status':
             self._show_status(chat_id, target)
         else:
             self._tg.send_message(
                 chat_id,
-                'Vui lòng chọn thao tác bên dưới hoặc dùng /new, /active, /history, /status.',
+                'Vui lòng chọn thao tác bên dưới hoặc dùng /new, /active, /history, /questions, /status.',
                 reply_markup=main_menu_keyboard(),
             )
 
@@ -185,6 +207,8 @@ class BotRouter:
                 self._finish_session(chat_id, target, parts[0], parts[1], int(parts[2]), message_id)
         elif data.startswith(('his:', 'hsrc:', 'esrc:', 'hqual:')):
             self._handle_history_callback(chat_id, target, data, message_id)
+        elif data.startswith('cf:'):
+            self._handle_confirmation_callback(chat_id, data, cb_id, message_id)
 
     def _handle_draft_action(
         self, chat_id: str, target: TelegramChatTarget, data: str, cb_id: str, message_id: int | None
@@ -345,3 +369,138 @@ class BotRouter:
             self._reply_error(chat_id, 'Không lấy được trạng thái cảm biến', exc, message_id)
             return
         self._reply(chat_id, format_status_text(target, cards), reply_markup=main_menu_keyboard(), message_id=message_id)
+
+    def _show_pending_questions(self, chat_id: str, target: TelegramChatTarget) -> None:
+        try:
+            items = self._followups.find_unanswered_for_room(target.home_id, target.room_id, include_notified=True)
+        except BackendApiError as exc:
+            self._reply_error(chat_id, 'Không tải được câu hỏi chờ xác nhận', exc, None)
+            return
+        if not items:
+            self._tg.send_message(
+                chat_id,
+                f'✅ Hiện không có câu hỏi xác nhận nào đang chờ tại {target.home_id} / {target.room_id}.',
+                reply_markup=main_menu_keyboard(),
+            )
+            return
+        for item in items:
+            self._tg.send_message(
+                chat_id,
+                format_followup_question_text(item),
+                reply_markup=followup_question_keyboard(item.prediction_id, item.kind),
+            )
+
+    def _handle_confirmation_callback(
+        self, chat_id: str, data: str, cb_id: str, message_id: int | None
+    ) -> None:
+        parts = data.split(':')
+        if len(parts) < 3 or parts[0] != 'cf':
+            return
+        pred_id, action = parts[1], parts[2]
+        item = self._followups.pending.get(pred_id)
+
+        if action == 'asknum':
+            self._awaiting_number[chat_id] = (pred_id, message_id)
+            q_line = f'\n❓ {item.question}\n' if item is not None else '\n'
+            self._reply(
+                chat_id,
+                f'⌨️ Nhập số nguyên cụ thể (ví dụ: 4) và gửi lại trong khung chat:{q_line}',
+                reply_markup=number_prompt_keyboard(pred_id),
+                message_id=message_id,
+            )
+            return
+
+        if action == 'back':
+            self._awaiting_number.pop(chat_id, None)
+            if item is not None:
+                self._reply(
+                    chat_id,
+                    format_followup_question_text(item),
+                    reply_markup=followup_question_keyboard(pred_id, item.kind),
+                    message_id=message_id,
+                )
+            else:
+                self._reply(chat_id, 'Đã quay lại menu chính.', reply_markup=main_menu_keyboard(), message_id=message_id)
+            return
+
+        if len(parts) != 4:
+            return
+        parsed = build_confirmation_payload(item, action, parts[3])
+        if parsed is None:
+            return
+        answer, confirmed_label, ctx_patch = parsed
+        self._submit_confirmation(
+            chat_id,
+            pred_id,
+            answer=answer,
+            confirmed_source_label=confirmed_label,
+            context_patch=ctx_patch,
+            idempotency_key=f'tg-cb-{cb_id}' if cb_id else None,
+            message_id=message_id,
+        )
+
+    def _handle_number_reply(self, chat_id: str, msg: dict[str, Any], text: str) -> None:
+        pred_id, _prompt_msg_id = self._awaiting_number[chat_id]
+        if not text.isdigit() or int(text) > 1000:
+            self._tg.send_message(
+                chat_id,
+                '⚠️ Vui lòng nhập một số nguyên từ 0 đến 1000 (ví dụ: 4), hoặc bấm nút bên dưới để chọn khoảng.',
+                reply_markup=number_prompt_keyboard(pred_id),
+            )
+            return
+        num = int(text)
+        msg_id = msg.get('message_id')
+        idem = f'tg-msg-{chat_id}-{msg_id}' if msg_id is not None else None
+        self._submit_confirmation(
+            chat_id,
+            pred_id,
+            answer=num,
+            confirmed_source_label=None,
+            context_patch={'occupancy': num},
+            idempotency_key=idem,
+            message_id=None,
+        )
+
+    def _submit_confirmation(
+        self,
+        chat_id: str,
+        prediction_id: str,
+        *,
+        answer: bool | int | str,
+        confirmed_source_label: str | None,
+        context_patch: dict[str, Any] | None,
+        idempotency_key: str | None,
+        message_id: int | None,
+    ) -> None:
+        item = self._followups.pending.get(prediction_id)
+        try:
+            self._api.submit_prediction_confirmation(
+                prediction_id,
+                answer=answer,
+                confirmed_source_label=confirmed_source_label,
+                context_patch=context_patch,
+                answered_at=self._now_utc(),
+                idempotency_key=idempotency_key,
+            )
+        except BackendApiError as exc:
+            if exc.code == 'CONFLICT':
+                self._awaiting_number.pop(chat_id, None)
+                self._followups.mark_answered(prediction_id)
+                existing_ans: bool | int | str = answer
+                try:
+                    existing = self._api.get_prediction_confirmation(prediction_id).get('confirmation')
+                    if isinstance(existing, dict) and 'answer' in existing:
+                        existing_ans = existing['answer']
+                except BackendApiError:
+                    pass
+                self._reply(
+                    chat_id,
+                    format_confirmation_saved_text(item, existing_ans, already_confirmed=True),
+                    message_id=message_id,
+                )
+                return
+            self._reply_error(chat_id, 'Không thể lưu phản hồi xác nhận', exc, message_id)
+            return
+        self._awaiting_number.pop(chat_id, None)
+        self._followups.mark_answered(prediction_id)
+        self._reply(chat_id, format_confirmation_saved_text(item, answer), message_id=message_id)

@@ -50,23 +50,34 @@
 
 ## 4. Kế hoạch Tuần 3 — Tích hợp toàn hệ thống & Chuẩn bị bảo vệ
 
-- [ ] **Chặng 9 — Nối `llm/` của Phúc & Luồng xác nhận qua Telegram Bot (F6 + F7):**
-  - Nối hàm review của Phúc (`llm/`) vào `app.state.llm_reviewer` trong `backend/app/api/main.py` (timeout 10s, fallback `503` giữ nguyên dự đoán ML gốc, ẩn danh hoàn toàn trước khi gửi LLM).
-  - Nối hàm diễn đạt khuyến nghị báo cáo tuần của Phúc vào `backend/reports/weekly_calculator.py`.
-  - Nâng cấp `backend/bot/`:
-    - Cơ chế đẩy câu hỏi `follow_up_question` tới đúng hộ/phòng trên Telegram kèm các nút trả lời nhanh.
-    - Xử lý callback nút trả lời → gọi `POST /api/v1/predictions/{prediction_id}/confirmation` (kèm `Idempotency-Key`) và phản hồi xác nhận cho người dùng.
-- [ ] **Chặng 10 — Nối `ml/` của Thành vào luồng MQTT realtime & Bàn giao dataset thật (F4 + F5):**
-  - Nối detector, bộ trích 11 đặc trưng `features_v1` và classifier (`rule`/`rf`/`xgb`) của Thành vào callback `on_reading` của `MqttWorker` (chỉ nhận mẫu `time_synced=1` tăng dần theo `node_id`, không chặn ingest khi ML chậm/lỗi).
-  - Tự động điều phối vòng đời sự kiện: `create_event` → `patch_event` → `create_prediction` (tại các mốc 30s / 60s / 120s / final khi đóng) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` và chuyển `follow_up_question` sang Bot nếu có.
+- [x] **Chặng 9A — Gắn cấu hình `LLM_REVIEW_MODE` & nối `llm/` vào `create_app()`:**
+  - Thêm `LLM_REVIEW_MODE=off|mock|real` trong `backend/app/core/config.py` + `.env.example` và hàm `resolve_llm_reviewer()` trong `backend/app/services/llm_review.py` gắn tự động vào `app.state.llm_reviewer` (giữ timeout `LLM_TIMEOUT_S`, ẩn danh hóa và fallback `503` an toàn).
+  - Bật `LLM_REVIEW_MODE=mock` để nối ngay `llm.mock_reviewer.mock_review` của Phúc; khi Phúc hoàn thiện `llm/reviewer.py` (`review(payload)`), chuyển `LLM_REVIEW_MODE=real` là chạy ngay.
+  - Kiểm thử đầy đủ trong `backend/tests/test_llm_wiring.py`.
+- [x] **Chặng 9B — Nâng cấp Telegram Bot (`backend/bot/`) cho luồng hỏi & xác nhận LLM:**
+  - Tạo `backend/bot/confirmations.py` (`FollowUpTracker`, phân loại 3 dạng câu hỏi số người / Có-Không / chọn nguồn, nút bấm gọn trong giới hạn 64 byte của Telegram) và nối `on_tick` vào `TelegramPoller`.
+  - Hỗ trợ tự động đẩy `follow_up_question` mới tới đúng hộ/phòng, lệnh `/questions` xem câu hỏi chờ, nút khoảng (`1-3`, `4-6`, `7-10`, `>10`), nhập số nguyên cụ thể (`⌨️ Nhập số cụ thể`), `Idempotency-Key` và xử lý `409 CONFLICT` đa thành viên.
+  - Kiểm thử đầy đủ trong `backend/tests/test_bot_confirmations.py`.
+- [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 & F7 để nối bản thật:**
+  - Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py`) của Phúc.
+  - Nối hàm diễn đạt khuyến nghị báo cáo tuần (`recommendations`) của Phúc vào `backend/reports/weekly_calculator.py`.
+- [x] **Chặng 10A — Khung điều phối realtime Backend ↔ ML ↔ LLM (`backend/app/workers/ml_orchestrator.py`):**
+  - Thêm cấu hình `ML_PIPELINE_MODE=off|rule|model` (`backend/app/core/config.py`, `.env.example`), `resolve_ml_pipeline()`, `ThanhMlPipelineAdapter` (khớp trực tiếp chữ ký `ml.detector.PM25Detector`, `ml.features.extract_features`, `ml.baseline.build_rule_prediction` của Thành, giữ buffer nền ≥ 30s trước `start_at`, bỏ `received_at` để hoạt động đồng nhất cả realtime lẫn replay) và `RealtimeMlOrchestrator` (hàng đợi nền không chặn ingest MQTT, gắn lifespan trong `create_app()`).
+  - Tự động điều phối trọn vòng đời sự kiện theo Contract 2.3: `create_event` → dự đoán sớm `30s/60s/120s` + `patch_event(ongoing)` → `patch_event(closed)` + dự đoán `final` (`window_s=null`) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` (gộp ngữ cảnh nhân quả từ `user_confirmation_json` cùng sự kiện nếu có, giữ nguyên ML gốc khi timeout/503) để Telegram Bot tự đẩy `follow_up_question`.
+  - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_ml_orchestrator.py`.
+- [ ] **Chặng 10B — Ghép bản `ml/` thật của Thành & Bàn giao dataset thật M4:**
+  - Xác minh chạy thật `ML_PIPELINE_MODE=rule` / `model` sau khi Thành merge nhánh `feat/thanh_ml3` (ML-03..ML-05) và mô hình RF/XGB vào `main`.
   - Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá.
-- [ ] **Chặng 11 — Dự phòng bảo vệ & Diễn tập Demo end-to-end (F1–F8):**
-  - Viết `backend/scripts/replay_demo.py`: phát lại chuỗi dữ liệu thật đã ghi (hoặc kịch bản chuẩn) qua Mosquitto MQTT ở tốc độ thật / tua nhanh làm phương án dự phòng khi bảo vệ.
+- [x] **Chặng 11A — Công cụ phát lại demo & dự phòng bảo vệ (`backend/scripts/replay_demo.py`):**
+  - Hỗ trợ 3 nguồn dữ liệu chuẩn Contract v1: kịch bản tích hợp sẵn (`frying` 155s đủ mốc 30/60/120s, `occupied_room` 85s kích hoạt câu hỏi Telegram, `spike` 40s thiếu SGP40/SCD40), file JSONL/JSON (`export_dataset.py` `readings.jsonl`, output `ml.replay`, fixture) và đọc trực tiếp từ SQLite DB đã thu (`--from-db`).
+  - Hỗ trợ phát tốc độ thật (`--speed 1`), tua nhanh (`--speed 5`), bắn tức thời (`--speed 0`), giới hạn khoảng trống (`--max-gap-s`), dịch chuyển timestamp an toàn không bao giờ gây `CLOCK_SKEW_FUTURE`, đổi mã demo (`--remap-*`), gửi `status online` / `LWT`, và xuất bản ghi ẩn danh (`--export-jsonl`, `--dry-run`) cho M6.
+  - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_replay_demo.py`.
+- [ ] **Chặng 11B — Diễn tập Demo end-to-end 3 tiến trình cùng cả nhóm (M6, F1–F8):**
   - Chạy diễn tập đầy đủ 3 tiến trình trên Windows (`Mosquitto` + `uvicorn` Backend + `backend.bot.main`) ghép thật với:
     - 1 nút **ESP32 (Nova SDS011 + SGP40 + SCD40)** của Tâm.
     - Pipeline **ML** của Thành.
     - **LLM + Dashboard** của Phúc.
-  - Kiểm tra `logs/quarantine.jsonl`, mất kết nối Wi-Fi/MQTT (LWT), độ trễ phát hiện 30/60/120s và báo cáo tuần.
+  - Kiểm tra `logs/quarantine.jsonl`, mất kết nối Wi-Fi/MQTT (LWT), chuyển sang `replay_demo.py` khi mất kết nối, độ trễ phát hiện 30/60/120s và báo cáo tuần.
 
 ---
 
