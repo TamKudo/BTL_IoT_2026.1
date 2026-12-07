@@ -338,3 +338,73 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+
+/* A1–A3: cảnh báo ở tab Tổng quan */
+.alerts {
+  margin: 0 0 16px;
+}
+
+.alert {
+  border-left: 4px solid;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 6px 0;
+}
+
+.alert.ok {
+  border-color: #2da44e;
+  background: #dafbe1;
+  color: #116329;
+}
+
+.alert.warn {
+  border-color: #bf8700;
+  background: #fff8c5;
+  color: #6c4400;
+}
+
+.alert.danger {
+  border-color: #cf222e;
+  background: #ffebe9;
+  color: #82071e;
+}
+
+.alert-kind {
+  display: inline-block;
+  min-width: 64px;
+  margin-right: 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* Khung xu hướng CO₂/độ ẩm (SensorTrends.jsx của Tâm) chưa có style, nên SVG giãn hết chiều rộng. */
+.sensor-trends {
+  margin-top: 12px;
+}
+
+.trend-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.trend-card {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+.trend-card svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}

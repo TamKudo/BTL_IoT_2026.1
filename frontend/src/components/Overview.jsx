@@ -1,7 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { friendlyError } from '../api/errors.js';
+import { alertTitle, buildAlerts, openEventFilters } from '../lib/alerts.js';
 import { formatVnTime } from '../lib/format.js';
 import { usePolling } from '../lib/usePolling.js';
+import { AlertPanel } from './AlertPanel.jsx';
 import { NodeCard } from './NodeCard.jsx';
 
 // Đọc trạng thái và số đo mới nhất của mọi nút; lỗi từng nút không làm hỏng cả màn hình.
@@ -20,10 +22,30 @@ export async function loadOverview(api, homeId) {
   );
 }
 
+// Sự kiện chưa đóng cho cảnh báo A1; poll riêng để lỗi ở đây không chặn số đo.
+export async function loadOpenEvents(api, homeId, nowMs = Date.now()) {
+  const page = await api.listEvents(openEventFilters(homeId, nowMs));
+  return page.items.filter((e) => e.end_at === null);
+}
+
+const BASE_TITLE = typeof document === 'undefined' ? '' : document.title;
+
 export function Overview({ api, homeId, pollMs }) {
   const task = useCallback(() => loadOverview(api, homeId), [api, homeId]);
   const { data, error, updatedAt, loading, refresh } = usePolling(task, pollMs);
+  const eventsTask = useCallback(() => loadOpenEvents(api, homeId), [api, homeId]);
+  const events = usePolling(eventsTask, pollMs);
   const now = new Date();
+  const alerts = buildAlerts({ snapshots: data ?? [], events: events.data ?? [], now });
+  const titleText = alertTitle(alerts, BASE_TITLE);
+
+  // Số cảnh báo hiện trên tiêu đề tab trình duyệt, để thấy được khi đang mở cửa sổ khác.
+  useEffect(() => {
+    document.title = titleText;
+    return () => {
+      document.title = BASE_TITLE;
+    };
+  }, [titleText]);
   const updatedText = updatedAt ? formatVnTime(updatedAt.toISOString(), { seconds: true, date: false }) : null;
   const statusText = updatedText ? `Cập nhật lúc ${updatedText}` : loading ? 'Đang tải…' : 'Chưa lấy được dữ liệu';
 
@@ -33,8 +55,17 @@ export function Overview({ api, homeId, pollMs }) {
         <span className="muted">
           {statusText} · tự làm mới mỗi {Math.round(pollMs / 1000)} giây
         </span>
-        <button onClick={refresh}>Làm mới</button>
+        <button
+          onClick={() => {
+            refresh();
+            events.refresh();
+          }}
+        >
+          Làm mới
+        </button>
       </div>
+
+      {data && <AlertPanel alerts={alerts} eventsError={events.error} />}
 
       {error && data && (
         <p className="banner warn">
