@@ -52,6 +52,33 @@ Xem prompt:
 python -c "from llm.prompt import build_system_prompt; print(build_system_prompt())"
 ```
 
+## Reviewer gọi OpenAI (L3)
+
+`llm/reviewer.py` có hàm `review(payload) -> dict`, cùng chữ ký với `mock_review`. Backend tự dùng hàm này khi đặt `LLM_REVIEW_MODE=real` (xem `backend/app/services/llm_review.py`).
+
+- Dùng prompt L2, gọi `POST {OPENAI_BASE_URL}/chat/completions` với Structured Outputs (`response_format` kiểu `json_schema`, `strict: true`), nên mô hình chỉ trả 4 trường và nhãn nằm trong danh sách cho phép. Ràng buộc độ dài được kiểm tra lại trong code: lời giải thích quá 300 ký tự hay câu hỏi quá 150 ký tự sẽ bị cắt.
+- `model_version` do code gắn, dạng `openai-gpt-4o-mini`.
+- Thiếu API key, lỗi mạng, HTTP khác 200, JSON sai hay nhãn lạ đều ném `ReviewerError`. Backend bắt lỗi, trả 503 và giữ nguyên dự đoán ML. Không thử lại vì backend chỉ chờ `LLM_TIMEOUT_S` giây.
+- Thông báo lỗi chỉ ghi mã HTTP, không ghi nội dung trả về, để key và thông tin tài khoản không lọt vào log.
+- Chỉ dùng `httpx` và `python-dotenv` đã có trong `backend/requirements.txt`, không cần cài thêm thư viện.
+
+Cấu hình trong `.env` (không commit file này):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `LLM_REVIEW_MODE` | `off` | Đặt `real` để backend gọi OpenAI |
+| `OPENAI_API_KEY` | (trống) | Key tạo ở platform.openai.com |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Mô hình hỗ trợ Structured Outputs |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Đổi nếu dùng cổng tương thích OpenAI khác |
+| `OPENAI_TIMEOUT_S` | `8` | Nên nhỏ hơn `LLM_TIMEOUT_S` (mặc định 10) |
+
+Gọi thử một lần để kiểm tra key (mặc định dùng payload trong fixture contract):
+
+```powershell
+python -m llm.reviewer
+python -m llm.reviewer --input payload.json
+```
+
 ## Khuyến nghị báo cáo tuần (R1)
 
 `llm/weekly_recommender.py` có hàm `recommend(stats) -> list[str]`, cùng chữ ký `recommender` mà `backend/reports/weekly_calculator.py` nhận (`calculate_weekly_reports(..., recommender=recommend)`). Đầu vào là thống kê tuần đã ẩn danh (không có `home_id`, `room_id`). Bản này viết theo mẫu câu cố định, không gọi mạng: chỉ diễn đạt lại số đã có (nguồn đóng góp PM2.5 nhiều nhất, số sự kiện, thời lượng, tỷ trọng), kèm một gợi ý thông gió cho nguồn đó, nhắc khi nhiều thời gian chưa rõ nguồn hoặc có nhiều nguồn cùng lúc, và nhắc độ phủ dữ liệu. Tối đa 5 câu, mỗi câu tối đa 200 ký tự; không chẩn đoán hay cảnh báo sức khỏe. Backend vẫn tự trả `[]` khi độ phủ dưới 70%, khi hàm lỗi hoặc quá thời gian.
@@ -63,17 +90,17 @@ python -m llm.weekly_recommender < stats.json
 ## Kiểm thử
 
 ```powershell
-python -m unittest tests.test_llm_mock_reviewer tests.test_llm_prompt tests.test_llm_weekly_recommender -v
+python -m unittest tests.test_llm_mock_reviewer tests.test_llm_prompt tests.test_llm_reviewer tests.test_llm_weekly_recommender -v
 ```
 
-Test prompt kiểm tra danh sách đặc trưng, ngữ cảnh và mã nhãn khớp với schema backend và contract, prompt không chứa ID nội bộ, và đầu ra của fixture lẫn reviewer giả lập đều đúng schema. Test reviewer giả lập gồm khớp fixture chung, đầu ra hợp lệ theo schema backend cho cả 7 lớp chính, không chứa ID nội bộ, và một vòng HTTP thật qua `/internal/v1/llm/review`.
+Test prompt kiểm tra danh sách đặc trưng, ngữ cảnh và mã nhãn khớp với schema backend và contract, prompt không chứa ID nội bộ, và đầu ra của fixture lẫn reviewer giả lập đều đúng schema. Test reviewer giả lập gồm khớp fixture chung, đầu ra hợp lệ theo schema backend cho cả 7 lớp chính, không chứa ID nội bộ, và một vòng HTTP thật qua `/internal/v1/llm/review`. Test reviewer OpenAI không gọi mạng: dùng `httpx.MockTransport` để giả lập phản hồi thành công, lỗi HTTP, quá thời gian, JSON sai, nhãn lạ, từ chối trả lời, và chạy qua `/internal/v1/llm/review` để kiểm tra lỗi thành 503.
 
 ## Tiến độ
 
 - [x] L1 Reviewer giả lập
 - [x] L2 Prompt tiếng Việt
-- [ ] L3 Gọi nhà cung cấp LLM thật, kiểm tra đầu ra
-- [ ] L4 Nối vào backend khi khởi động
-- [ ] L5 Script chạy review cho một sự kiện
+- [x] L3 Gọi OpenAI thật, kiểm tra đầu ra (chưa chạy với key thật)
+- [x] L4 Nối vào backend khi khởi động (Thuỷ làm, `LLM_REVIEW_MODE=real`)
+- [x] L5 Script gọi thử một payload: `python -m llm.reviewer`
 - [ ] L6 So sánh có/không LLM
 - [x] R1 Khuyến nghị báo cáo tuần theo mẫu câu (chờ Thuỷ nối vào `weekly_calculator`)
