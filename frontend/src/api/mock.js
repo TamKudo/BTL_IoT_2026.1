@@ -12,6 +12,15 @@ function inRange(iso, { from, to } = {}) {
   return true;
 }
 
+// Giống backend: giữ khoảng [start, end) có giao với [from, to); end null là đang diễn ra.
+function overlaps(item, { from, to } = {}) {
+  const start = Date.parse(item.start_at);
+  const end = item.end_at === null ? Infinity : Date.parse(item.end_at);
+  if (from && end <= Date.parse(from)) return false;
+  if (to && start >= Date.parse(to)) return false;
+  return true;
+}
+
 function notFound(code, message) {
   return new ApiError(404, code, message);
 }
@@ -46,12 +55,19 @@ export function createMockApi() {
       truncated: false,
     }),
     listLabels: async (filters = {}) => ({
-      items: clone(rest.labels.items.filter((l) => !filters.room_id || l.room_id === filters.room_id)),
+      items: clone(
+        rest.labels.items.filter((l) => (!filters.room_id || l.room_id === filters.room_id) && overlaps(l, filters)),
+      ),
       truncated: false,
     }),
     listEvents: async (filters = {}) => ({
       items: clone(
-        rest.events.items.filter((e) => !filters.source_label || e.latest_prediction?.source_label === filters.source_label),
+        rest.events.items.filter(
+          (e) =>
+            (!filters.source_label || e.latest_prediction?.source_label === filters.source_label) &&
+            (!filters.room_id || e.room_id === filters.room_id) &&
+            overlaps(e, filters),
+        ),
       ),
       truncated: false,
     }),
