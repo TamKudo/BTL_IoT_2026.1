@@ -77,6 +77,12 @@ export function createMockApi() {
       }
       return clone(flow.event_detail_response);
     },
+    // Fixture chưa có câu trả lời nào, nên mọi dự đoán đều trả confirmation null.
+    getPredictionConfirmation: async (predictionId) => {
+      const pred = flow.event_detail_response.predictions.find((p) => p.prediction_id === predictionId);
+      if (!pred) throw notFound('NOT_FOUND', `Không tìm thấy dự đoán ${predictionId}`);
+      return { prediction_id: pred.prediction_id, event_id: pred.event_id, confirmation: null };
+    },
     getWeeklyReport: async ({ week_start: weekStart } = {}) => {
       if (rest.weekly_report.week_start !== weekStart) {
         throw notFound('NO_REPORT', `Chưa có báo cáo tuần bắt đầu từ ${weekStart}`);

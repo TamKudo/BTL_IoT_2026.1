@@ -29,7 +29,7 @@ export async function loadHistory(api, { node, homeId, frame }) {
   };
 }
 
-function useNodes(api, homeId) {
+export function useNodes(api, homeId) {
   const [nodes, setNodes] = useState({ items: [], error: null });
   useEffect(() => {
     let alive = true;
