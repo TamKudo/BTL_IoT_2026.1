@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import flow from '../../../contracts/fixtures/event_flow.json';
+import {
+  FEATURES,
+  answerText,
+  compareWithTruth,
+  contextText,
+  eventDurationS,
+  eventFilters,
+  finalMlPrediction,
+  formatFeature,
+  groupPredictions,
+  methodText,
+  questionPredictionIds,
+  windowText,
+} from './events.js';
+
+const NOW = Date.parse('2026-11-26T02:00:00.000Z');
+const feature = (key) => FEATURES.find((f) => f.key === key);
+const preds = flow.event_detail_response.predictions;
+
+describe('eventFilters', () => {
+  it('tạo khoảng [now - 24h, now) và bỏ các bộ lọc rỗng', () => {
+    expect(eventFilters({ homeId: 'H01', roomId: '', sourceLabel: '', rangeId: '24h', nowMs: NOW })).toEqual({
+      home_id: 'H01',
+      from: '2026-11-25T02:00:00.000Z',
+      to: '2026-11-26T02:00:00.000Z',
+    });
+  });
+
+  it('"Tất cả" không gửi from/to; phòng và nguồn đi kèm khi có', () => {
+    expect(eventFilters({ homeId: 'H01', roomId: 'R01', sourceLabel: 'frying', rangeId: 'all', nowMs: NOW })).toEqual({
+      home_id: 'H01',
+      room_id: 'R01',
+      source_label: 'frying',
+    });
+  });
+
+  it('mã khoảng lạ thì về mặc định 7 ngày', () => {
+    const f = eventFilters({ homeId: 'H01', rangeId: 'xx', nowMs: NOW });
+    expect(Date.parse(f.to) - Date.parse(f.from)).toBe(7 * 86400 * 1000);
+  });
+});
+
+describe('đặc trưng features_v1', () => {
+  it('đủ 11 khóa đúng như fixture của contract', () => {
+    expect(FEATURES.map((f) => f.key).sort()).toEqual(Object.keys(flow.event_detail_response.features.values).sort());
+  });
+
+  it('định dạng theo đơn vị, giữ null là "—" chứ không thành 0', () => {
+    expect(formatFeature(feature('pm25_peak'), 39)).toBe('39 µg/m³');
+    expect(formatFeature(feature('pm25_slope'), 0.42)).toBe('0,42 µg/m³/giây');
+    expect(formatFeature(feature('pm25_pm10_ratio'), 0.85)).toBe('0,85');
+    expect(formatFeature(feature('duration_s'), 120)).toBe('2 phút');
+    expect(formatFeature(feature('valid_sample_ratio'), 0.97)).toBe('97%');
+    expect(formatFeature(feature('co2_delta'), null)).toBe('—');
+  });
+});
+
+describe('dự đoán', () => {
+  it('tên phương pháp và mốc', () => {
+    expect(methodText('rf')).toBe('Random Forest');
+    expect(methodText('llm')).toBe('LLM xem lại');
+    expect(windowText(60)).toBe('Mốc 60 giây');
+    expect(windowText(null)).toBe('Kết quả cuối');
+  });
+
+  it('ghép lượt LLM vào ngay dưới dự đoán ML mà nó xem lại', () => {
+    const groups = groupPredictions(preds);
+    expect(groups.map((g) => g.prediction.prediction_id)).toEqual(['P001', 'P003']);
+    expect(groups[0].reviews.map((r) => r.prediction_id)).toEqual(['P002']);
+    expect(groups[1].reviews).toEqual([]);
+  });
+
+  it('lượt LLM không tìm thấy dự đoán gốc vẫn được hiện riêng', () => {
+    const orphan = { ...preds[1], prediction_id: 'P9', review_of_prediction_id: 'PX' };
+    expect(groupPredictions([preds[0], orphan]).map((g) => g.prediction.prediction_id)).toEqual(['P001', 'P9']);
+  });
+
+  it('chọn kết quả cuối của ML để so nhãn, bỏ qua LLM', () => {
+    expect(finalMlPrediction(preds).prediction_id).toBe('P003');
+    expect(finalMlPrediction(preds.slice(0, 2)).prediction_id).toBe('P001');
+    expect(finalMlPrediction([preds[1]])).toBeNull();
+  });
+
+  it('chỉ hỏi lại câu trả lời cho dự đoán LLM có câu hỏi', () => {
+    expect(questionPredictionIds(preds)).toEqual(['P002']);
+    expect(questionPredictionIds([{ ...preds[1], follow_up_question: null }])).toEqual([]);
+  });
+});
+
+describe('so với nhãn thật', () => {
+  const label = (source_label) => ({ label_id: 'L1', source_label });
+  it('khớp, lệch và chưa có nhãn', () => {
+    expect(compareWithTruth({ source_label: 'frying' }, [label('frying')]).state).toBe('match');
+    const miss = compareWithTruth({ source_label: 'unknown' }, [label('occupied_room')]);
+    expect(miss).toEqual({ state: 'mismatch', text: 'Lệch: nhãn thật là Đông người / bí phòng' });
+    expect(compareWithTruth({ source_label: 'frying' }, []).state).toBe('none');
+    expect(compareWithTruth(null, [label('frying')]).state).toBe('none');
+  });
+});
+
+describe('câu trả lời và ngữ cảnh', () => {
+  it('đổi câu trả lời Bot sang chữ', () => {
+    expect(answerText(true)).toBe('Có');
+    expect(answerText(false)).toBe('Không');
+    expect(answerText(0)).toBe('0');
+    expect(answerText('4-6')).toBe('4-6');
+    expect(answerText('frying')).toBe('Chiên xào');
+    expect(answerText(null)).toBe('—');
+  });
+
+  it('ngữ cảnh chỉ nêu trường có giá trị', () => {
+    expect(contextText({ window_open: true, occupancy: 3 })).toBe('Cửa sổ mở, 3 người');
+    expect(contextText({ hood_on: false, door_open: null })).toBe('Máy hút mùi tắt');
+    expect(contextText({})).toBe('—');
+    expect(contextText(null)).toBe('—');
+  });
+});
+
+describe('thời lượng sự kiện', () => {
+  it('đã đóng tính tới end_at, đang diễn ra tính tới bây giờ', () => {
+    expect(eventDurationS({ start_at: '2026-11-26T01:00:00Z', end_at: '2026-11-26T01:02:00Z' }, NOW)).toBe(120);
+    expect(eventDurationS({ start_at: '2026-11-26T01:00:00Z', end_at: null }, NOW)).toBe(3600);
+    expect(eventDurationS({ start_at: 'sai', end_at: null }, NOW)).toBeNull();
+  });
+});

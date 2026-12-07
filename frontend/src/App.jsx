@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { createApi } from './api/client.js';
+import { Events } from './components/Events.jsx';
 import { History } from './components/History.jsx';
 import { Overview } from './components/Overview.jsx';
 import { config } from './config.js';
 
-// D2 xong tab Tổng quan, D3 xong tab Lịch sử; các tab còn lại làm ở D4–D5.
+// D2 xong tab Tổng quan, D3 tab Lịch sử, D4 tab Sự kiện; tab Báo cáo tuần làm ở D5.
 const TABS = [
   { id: 'overview', name: 'Tổng quan' },
   { id: 'history', name: 'Lịch sử' },
-  { id: 'events', name: 'Sự kiện', stage: 'D4' },
+  { id: 'events', name: 'Sự kiện' },
   { id: 'report', name: 'Báo cáo tuần', stage: 'D5' },
 ];
 
@@ -37,6 +38,9 @@ export default function App() {
           <Overview api={api} homeId={config.homeId} pollMs={config.pollMs} />
         ) : tab === 'history' ? (
           <History api={api} homeId={config.homeId} />
+        ) : tab === 'events' ? (
+          // Fixture có sự kiện cũ, nên chế độ mẫu mở sẵn khoảng "Tất cả".
+          <Events api={api} homeId={config.homeId} defaultRange={api.mode === 'mock' ? 'all' : '7d'} />
         ) : (
           <p className="muted">Màn hình này làm ở chặng {current.stage}.</p>
         )}

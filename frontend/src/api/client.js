@@ -60,6 +60,8 @@ export function createHttpApi({ baseUrl, token, fetchImpl = defaultFetch }) {
     listLabels: (filters) => listAll('/api/v1/labels', filters),
     listEvents: (filters) => listAll('/api/v1/events', filters),
     getEvent: (eventId) => request(`/api/v1/events/${enc(eventId)}`),
+    getPredictionConfirmation: (predictionId) =>
+      request(`/api/v1/predictions/${enc(predictionId)}/confirmation`),
     getWeeklyReport: (filters) => request('/api/v1/reports/weekly', filters),
   };
 }
