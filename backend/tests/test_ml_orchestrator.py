@@ -9,7 +9,7 @@ import types
 import unittest
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -49,7 +49,7 @@ FORMATS = FormatChecker()
 FORMATS.checks('date-time', raises=(TypeError, ValueError))(datetime.fromisoformat)
 FORMATS.checks('date', raises=(TypeError, ValueError))(date.fromisoformat)
 
-T0 = datetime(2026, 11, 26, 1, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 26, 1, 0, 0, tzinfo=UTC)
 
 
 def _ts(offset_s: int) -> str:

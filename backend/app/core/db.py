@@ -9,7 +9,7 @@ import threading
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA_PATH = Path(__file__).resolve().parent / 'schema.sql'
@@ -19,13 +19,13 @@ UTC_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$')
 def parse_utc(value: str) -> datetime:
     if not isinstance(value, str) or not UTC_RE.match(value):
         raise ValueError(f'Mốc thời gian UTC không hợp lệ (cần dạng YYYY-MM-DDTHH:MM:SSZ): {value!r}')
-    return datetime.fromisoformat(value[:-1] + '+00:00')
+    return datetime.fromisoformat(value)
 
 
 def format_utc(dt: datetime) -> str:
     if dt.tzinfo is None:
         raise ValueError('Datetime must be timezone-aware')
-    utc = dt.astimezone(timezone.utc)
+    utc = dt.astimezone(UTC)
     ms = utc.microsecond // 1000
     return utc.strftime('%Y-%m-%dT%H:%M:%S') + f'.{ms:03d}Z'
 
@@ -35,7 +35,7 @@ def normalize_utc(value: str) -> str:
 
 
 def now_utc_iso() -> str:
-    return format_utc(datetime.now(timezone.utc))
+    return format_utc(datetime.now(UTC))
 
 
 def canonical_hash(payload: object) -> str:

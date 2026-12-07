@@ -7,7 +7,7 @@ import tempfile
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -189,8 +189,8 @@ class TestWeeklyCalculator(unittest.TestCase):
         # to   2026-11-30 (Monday 00:00 UTC+7 = 2026-11-29T17:00:00.000Z)
         register_node(self.db, 'N01_BACKUP', 'H01', 'R01', is_reference=False)
 
-        wk_start = datetime(2026, 11, 22, 17, 0, 0, tzinfo=timezone.utc)
-        wk_end = datetime(2026, 11, 29, 17, 0, 0, tzinfo=timezone.utc)
+        wk_start = datetime(2026, 11, 22, 17, 0, 0, tzinfo=UTC)
+        wk_end = datetime(2026, 11, 29, 17, 0, 0, tzinfo=UTC)
 
         # Outside week (must be excluded): 1ms before start, and exact end boundary.
         self._add_reading(node_id='N01', room_id='R01', ts=wk_start - timedelta(milliseconds=1), pm25=500.0)
@@ -253,7 +253,7 @@ class TestWeeklyCalculator(unittest.TestCase):
         self.assertEqual(r.unclassified_duration_s, 0)
 
     def test_overlap_routes_to_mixed_same_source_no_double_count_and_llm_ignored(self) -> None:
-        base = datetime(2026, 11, 24, 2, 0, 0, tzinfo=timezone.utc)
+        base = datetime(2026, 11, 24, 2, 0, 0, tzinfo=UTC)
         # 12 seconds of valid readings (t=0..11), each pm25=60.0 -> 1.0 ug*min/m3 per second.
         for i in range(12):
             self._add_reading(node_id='N01', room_id='R01', ts=base + timedelta(seconds=i), pm25=60.0)
@@ -330,7 +330,7 @@ class TestWeeklyCalculator(unittest.TestCase):
 
     def test_multi_room_home_aggregation_ongoing_event_and_api_roundtrip(self) -> None:
         register_node(self.db, 'N02', 'H01', 'R02', is_reference=True)
-        base = datetime(2026, 11, 25, 3, 0, 0, tzinfo=timezone.utc)
+        base = datetime(2026, 11, 25, 3, 0, 0, tzinfo=UTC)
 
         # R01: 4 valid readings (pm25=30.0), event [0, 3) -> 'incense' (3s, 1.5 ug*min/m3).
         for i in range(4):
@@ -387,7 +387,7 @@ class TestWeeklyCalculator(unittest.TestCase):
             self.assertEqual(r_home.json()['by_source'][0]['pm25_integral_ug_min_m3'], 4.5)
 
     def test_recommender_anonymization_coverage_gate_timeout_and_bad_output(self) -> None:
-        base = datetime(2026, 11, 24, 1, 0, 0, tzinfo=timezone.utc)
+        base = datetime(2026, 11, 24, 1, 0, 0, tzinfo=UTC)
         for i in range(8):
             self._add_reading(node_id='N01', room_id='R01', ts=base + timedelta(seconds=i), pm25=60.0)
         self._add_event(

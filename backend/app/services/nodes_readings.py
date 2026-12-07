@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from backend.app.core.auth import require_home_access, resolve_allowed_homes
@@ -105,7 +105,7 @@ def get_node_status(
             boot_id=None, online=False, last_seen_at=None, missing_packets=0, sensor_flags=None,
         )
 
-    now_dt = now if now is not None else datetime.now(timezone.utc)
+    now_dt = now if now is not None else datetime.now(UTC)
     flags_json = status_row['sensor_flags_json']
     flags = SensorFlags.model_validate(_stored_sensor_flags(flags_json)) if flags_json else None
     return NodeStatusOut(

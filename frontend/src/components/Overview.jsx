@@ -10,11 +10,12 @@ export async function loadOverview(api, homeId) {
   const settle = (promise) => promise.then((value) => ({ ok: true, value })).catch((error) => ({ ok: false, error }));
   return Promise.all(
     nodes.items.map(async (node) => {
-      const [status, latest] = await Promise.all([
+      const [status, latest, recent] = await Promise.all([
         settle(api.getNodeStatus(node.node_id)),
         settle(api.getLatest(node.node_id)),
+        settle(api.getRecentReadings(node.node_id)),
       ]);
-      return { node, status, latest };
+      return { node, status, latest, recent };
     }),
   );
 }

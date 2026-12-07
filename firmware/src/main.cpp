@@ -55,8 +55,8 @@ void sample(){
     }}
   }}
   bool freshScd=scdValid && now-scdAt<15000;
-  uint16_t args[2]={freshScd?(uint16_t)(humidity*65535/100):0x8000,
-    freshScd?(uint16_t)((temperature+45)*65535/175):0x6666};
+  uint16_t args[2]={static_cast<uint16_t>(freshScd ? humidity*65535/100 : 0x8000),
+    static_cast<uint16_t>(freshScd ? (temperature+45)*65535/175 : 0x6666)};
   bool warming=conditioning<10;
   bool gasOk=command(0x59,warming?0x2612:0x2619,args,2);
   delay(50);

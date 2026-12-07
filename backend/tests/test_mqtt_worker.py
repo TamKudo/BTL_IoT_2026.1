@@ -5,7 +5,7 @@ import copy
 import json
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -136,7 +136,7 @@ class TestMqttWorkerAndBridge(unittest.TestCase):
             forwarded.append(r)
 
         bridge = MqttIngestBridge(self.db, self.settings, on_reading=on_reading)
-        now = datetime(2026, 11, 26, 1, 0, 15, tzinfo=timezone.utc)
+        now = datetime(2026, 11, 26, 1, 0, 15, tzinfo=UTC)
         app = create_app(self.settings, self.db, clock=lambda: now)
         hdr = {'Authorization': 'Bearer tok-h01'}
 
@@ -278,7 +278,7 @@ class TestMqttWorkerAndBridge(unittest.TestCase):
         self.assertEqual(fake.loop_stopped, 1)
 
     def test_fixture_publisher_messages_ingest_cleanly_with_live_timestamps(self) -> None:
-        now = datetime(2026, 4, 15, 10, 0, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 4, 15, 10, 0, 0, tzinfo=UTC)
         msgs = build_fixture_messages(TEL_FX, now_utc=now, shift_timestamps=True, send_lwt=True)
         self.assertEqual(len(msgs), 7)
         self.assertEqual(msgs[1][1]['boot_id'], 'LIVE_100000_B001')

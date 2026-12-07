@@ -5,7 +5,7 @@ import json
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,7 @@ def _cb(cb_id: str, chat_id: int, message_id: int, data: str) -> dict[str, Any]:
 class TestBotActiveHistoryStatusAndPolling(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.now_dt = datetime(2026, 11, 26, 1, 0, 10, tzinfo=timezone.utc)
+        self.now_dt = datetime(2026, 11, 26, 1, 0, 10, tzinfo=UTC)
         self.settings = Settings(
             quarantine_log_path=str(Path(self._tmp.name) / 'quarantine.jsonl'),
             api_tokens={'bot-tok': TokenInfo('bot1', 'bot', frozenset({'H01'}))},

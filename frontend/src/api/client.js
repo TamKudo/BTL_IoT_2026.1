@@ -56,6 +56,7 @@ export function createHttpApi({ baseUrl, token, fetchImpl = defaultFetch }) {
     listNodes: (homeId) => listAll('/api/v1/nodes', { home_id: homeId }),
     getNodeStatus: (nodeId) => request(`/api/v1/nodes/${enc(nodeId)}/status`),
     getLatest: (nodeId) => request(`/api/v1/nodes/${enc(nodeId)}/latest`),
+    getRecentReadings: (nodeId) => request('/api/v1/readings', { node_id: nodeId, limit: 60 }),
     listReadings: (filters) => listAll('/api/v1/readings', { limit: 500, ...filters }),
     listLabels: (filters) => listAll('/api/v1/labels', filters),
     listEvents: (filters) => listAll('/api/v1/events', filters),

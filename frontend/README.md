@@ -54,6 +54,7 @@ npm run build
 | `src/App.jsx` | Khung tab; tab mặc định là Tổng quan |
 | `src/components/Overview.jsx` | Tab Tổng quan: gọi lại trạng thái và số đo mới nhất mỗi `VITE_POLL_MS`, nút "Làm mới", giữ số liệu cũ kèm cảnh báo khi mất backend |
 | `src/components/NodeCard.jsx` | Thẻ một nút: Online/Offline theo backend, cờ 3 cảm biến (SDS011, SGP40, SCD40), 6 ô số đo, nhắc khi số đo cũ hơn 30 giây hoặc chưa đồng bộ giờ |
+| `src/components/SensorTrends.jsx` | Xu hướng CO₂ và độ ẩm từ 60 gói gần nhất; loại mẫu SCD40 lặp theo `scd40_sample_at`, hiển thị tuổi mẫu và mức thay đổi |
 | `src/lib/poller.js`, `src/lib/usePolling.js` | Gọi lặp không chồng lệnh (đếm chu kỳ từ lúc lượt trước xong), bỏ kết quả của lượt đã hủy |
 | `src/lib/nodeHealth.js` | Diễn giải trạng thái nút và cờ cảm biến thành chữ + màu |
 | `src/components/History.jsx` | Tab Lịch sử: chọn nút, khung 15 phút / 1 giờ / 6 giờ, mốc kết thúc (giờ Việt Nam), nút "Tới số đo mới nhất"; bảng nhãn và sự kiện trong khung |

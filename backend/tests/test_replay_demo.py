@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -115,7 +115,7 @@ class TestReplayDemo(unittest.TestCase):
             build_builtin_scenario('invalid_name')
 
     def test_timestamp_shifting_never_causes_future_skew_across_speeds_and_gaps(self) -> None:
-        now = datetime(2026, 12, 4, 15, 0, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 4, 15, 0, 0, tzinfo=UTC)
         base = build_builtin_scenario('spike')
         # Inject a 600s real recording gap in the middle to test max_gap_s cap safety!
         gapped = base[:5] + [
@@ -244,7 +244,7 @@ class TestReplayDemo(unittest.TestCase):
         self.assertEqual(len(load_readings_from_file(self.tmp_dir / 'cli_backup.jsonl')), 6)
 
     def test_publish_replay_and_end_to_end_ingest_with_lwt(self) -> None:
-        now = datetime(2026, 12, 4, 16, 0, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 4, 16, 0, 0, tzinfo=UTC)
         readings = build_builtin_scenario('occupied_room')
         events = prepare_replay_stream(
             readings,

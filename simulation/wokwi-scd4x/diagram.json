@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "author": "BTL IoT",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-breadboard",
+      "id": "bb",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 240,
+      "left": 60,
+      "attrs": {}
+    },
+    {
+      "type": "chip-scd4x",
+      "id": "scd",
+      "top": 240,
+      "left": 400,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "note",
+      "top": -70,
+      "left": 0,
+      "attrs": {
+        "text": "BTL_IoT | ESP32 + SCD4x\\nI2C model - SIMULATED data\\nClick sensor while running to change values."
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:3V3",
+      "bb:21t.a",
+      "red",
+      [
+        "v30",
+        "h140"
+      ]
+    ],
+    [
+      "scd:VCC",
+      "bb:21t.e",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "bb:20t.a",
+      "black",
+      [
+        "v20",
+        "h130"
+      ]
+    ],
+    [
+      "scd:GND",
+      "bb:20t.e",
+      "black",
+      []
+    ],
+    [
+      "esp:D22",
+      "bb:22t.a",
+      "orange",
+      []
+    ],
+    [
+      "scd:SCL",
+      "bb:22t.e",
+      "orange",
+      []
+    ],
+    [
+      "esp:D21",
+      "bb:23t.a",
+      "green",
+      []
+    ],
+    [
+      "scd:SDA",
+      "bb:23t.e",
+      "green",
+      []
+    ],
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

@@ -1,6 +1,7 @@
 import { friendlyError } from '../api/errors.js';
 import { EMPTY, MEASUREMENTS, SENSORS, formatAgo, formatNumber, formatVnTime } from '../lib/format.js';
 import { connectionState, missingReason, readingNotice, sensorState } from '../lib/nodeHealth.js';
+import { SensorTrends } from './SensorTrends.jsx';
 
 function Badge({ state }) {
   return <span className={`badge ${state.tone}`}>{state.text}</span>;
@@ -64,6 +65,7 @@ export function NodeCard({ snapshot, now }) {
             ))}
           </div>
           <p className="muted">Thời điểm đo: {formatVnTime(reading.timestamp, { seconds: true })}</p>
+          <SensorTrends recent={snapshot.recent} latest={reading} now={now} />
           {notice && <p className="warn-text">{notice}</p>}
         </>
       ) : (

@@ -49,6 +49,10 @@ export function createMockApi() {
       requireNode(nodeId);
       return clone(rest.latest);
     },
+    getRecentReadings: async (nodeId) => {
+      requireNode(nodeId);
+      return { items: clone(rest.readings.items.filter((r) => r.node_id === nodeId).slice(0, 60)), next_cursor: null };
+    },
     listReadings: async (filters = {}) => ({
       items: clone(
         rest.readings.items.filter(
