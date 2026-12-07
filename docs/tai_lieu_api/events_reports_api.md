@@ -147,7 +147,7 @@
 - **Auth:** `Authorization: Bearer <token>` (kiểm tra quyền truy cập `home_id` của sự kiện chứa dự đoán).
 - **Header tùy chọn:** `Idempotency-Key: <uuid>` (1–128 ký tự, chống bấm đúp nút trên Telegram).
 - **Request Body:**
-  - `answer` (**bắt buộc**, `integer >= 0 | boolean | string` 1–200 ký tự không rỗng): hỗ trợ trực tiếp nút gợi ý khoảng (`"1-3"`, `"4-6"`, `"8-10"`, `">10"`), số nguyên cụ thể (`4`, `0`), nút Có/Không (`true`, `false`), hoặc mã nguồn (`"frying"`).
+  - `answer` (**bắt buộc**, `integer >= 0 | boolean | string` 1–200 ký tự không rỗng): hỗ trợ trực tiếp nút gợi ý khoảng (`"1-3"`, `"4-6"`, `"7-10"`, `">10"`), số nguyên cụ thể (`4`, `0`), nút Có/Không (`true`, `false`), hoặc mã nguồn (`"frying"`).
   - `confirmed_source_label` (`SourceLabel | null`, tùy chọn, mặc định `null`): mã nguồn trong 10 lớp v1 nếu người dùng xác nhận nguồn.
   - `context_patch` (`ContextModel | null`, tùy chọn, mặc định `null`): ngữ cảnh có cấu trúc trích từ câu trả lời (`door_open`, `window_open`, `fan_on`, `hood_on`, `occupancy`). Khi người dùng chỉ bấm nút khoảng (vd `"4-6"`), để trống thay vì bịa 1 số `occupancy` cố định.
   - `answered_at` (`string | null`, tùy chọn, ISO 8601 UTC `...Z`): bỏ trống thì Backend tự điền thời điểm UTC hiện tại.
