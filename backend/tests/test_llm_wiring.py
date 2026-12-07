@@ -67,8 +67,17 @@ class TestLlmWiringAndConfig(unittest.TestCase):
     def test_resolve_llm_reviewer_modes_and_graceful_real_fallback(self) -> None:
         self.assertIsNone(resolve_llm_reviewer('off'))
         self.assertIs(resolve_llm_reviewer('mock'), mock_review)
-        # Before Phúc adds llm/reviewer.py, 'real' must degrade safely to None (no crash).
-        self.assertIsNone(resolve_llm_reviewer('real'))
+        # llm/reviewer.py (L3) now exists, so 'real' resolves to llm.reviewer.review.
+        from llm.reviewer import review as real_review
+
+        self.assertIs(resolve_llm_reviewer('real'), real_review)
+
+        # If the module is missing, 'real' must still degrade safely to None (no crash).
+        with patch(
+            'backend.app.services.llm_review.importlib.import_module',
+            side_effect=ModuleNotFoundError('llm.reviewer'),
+        ):
+            self.assertIsNone(resolve_llm_reviewer('real'))
 
         # When llm.reviewer.review exists and is callable, 'real' resolves to it.
         def fake_fn(_payload: dict[str, Any]) -> dict[str, Any]:
