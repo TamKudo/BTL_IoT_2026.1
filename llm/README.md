@@ -52,10 +52,18 @@ Xem prompt:
 python -c "from llm.prompt import build_system_prompt; print(build_system_prompt())"
 ```
 
+## Khuyến nghị báo cáo tuần (R1)
+
+`llm/weekly_recommender.py` có hàm `recommend(stats) -> list[str]`, cùng chữ ký `recommender` mà `backend/reports/weekly_calculator.py` nhận (`calculate_weekly_reports(..., recommender=recommend)`). Đầu vào là thống kê tuần đã ẩn danh (không có `home_id`, `room_id`). Bản này viết theo mẫu câu cố định, không gọi mạng: chỉ diễn đạt lại số đã có (nguồn đóng góp PM2.5 nhiều nhất, số sự kiện, thời lượng, tỷ trọng), kèm một gợi ý thông gió cho nguồn đó, nhắc khi nhiều thời gian chưa rõ nguồn hoặc có nhiều nguồn cùng lúc, và nhắc độ phủ dữ liệu. Tối đa 5 câu, mỗi câu tối đa 200 ký tự; không chẩn đoán hay cảnh báo sức khỏe. Backend vẫn tự trả `[]` khi độ phủ dưới 70%, khi hàm lỗi hoặc quá thời gian.
+
+```powershell
+python -m llm.weekly_recommender < stats.json
+```
+
 ## Kiểm thử
 
 ```powershell
-python -m unittest tests.test_llm_mock_reviewer tests.test_llm_prompt -v
+python -m unittest tests.test_llm_mock_reviewer tests.test_llm_prompt tests.test_llm_weekly_recommender -v
 ```
 
 Test prompt kiểm tra danh sách đặc trưng, ngữ cảnh và mã nhãn khớp với schema backend và contract, prompt không chứa ID nội bộ, và đầu ra của fixture lẫn reviewer giả lập đều đúng schema. Test reviewer giả lập gồm khớp fixture chung, đầu ra hợp lệ theo schema backend cho cả 7 lớp chính, không chứa ID nội bộ, và một vòng HTTP thật qua `/internal/v1/llm/review`.
@@ -68,3 +76,4 @@ Test prompt kiểm tra danh sách đặc trưng, ngữ cảnh và mã nhãn kh�
 - [ ] L4 Nối vào backend khi khởi động
 - [ ] L5 Script chạy review cho một sự kiện
 - [ ] L6 So sánh có/không LLM
+- [x] R1 Khuyến nghị báo cáo tuần theo mẫu câu (chờ Thuỷ nối vào `weekly_calculator`)

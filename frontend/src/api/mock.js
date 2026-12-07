@@ -25,6 +25,9 @@ function notFound(code, message) {
   return new ApiError(404, code, message);
 }
 
+// Tuần và phòng có báo cáo trong fixture, để chế độ mẫu mở sẵn đúng báo cáo đó.
+export const MOCK_REPORT_SCOPE = { weekStart: rest.weekly_report.week_start, roomId: rest.weekly_report.room_id };
+
 export function createMockApi() {
   const nodeIds = new Set(rest.nodes.items.map((n) => n.node_id));
   const requireNode = (nodeId) => {
@@ -83,8 +86,10 @@ export function createMockApi() {
       if (!pred) throw notFound('NOT_FOUND', `Không tìm thấy dự đoán ${predictionId}`);
       return { prediction_id: pred.prediction_id, event_id: pred.event_id, confirmation: null };
     },
-    getWeeklyReport: async ({ week_start: weekStart } = {}) => {
-      if (rest.weekly_report.week_start !== weekStart) {
+    // Giống backend: không gửi room_id là báo cáo cả hộ (room_id null trong response).
+    getWeeklyReport: async ({ week_start: weekStart, room_id: roomId } = {}) => {
+      const report = rest.weekly_report;
+      if (report.week_start !== weekStart || report.room_id !== (roomId ?? null)) {
         throw notFound('NO_REPORT', `Chưa có báo cáo tuần bắt đầu từ ${weekStart}`);
       }
       return clone(rest.weekly_report);

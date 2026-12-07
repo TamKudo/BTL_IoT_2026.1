@@ -302,3 +302,39 @@ table.features th {
   color: #57606a;
   width: 45%;
 }
+
+/* D5: tab Báo cáo tuần */
+table.sources {
+  width: 100%;
+  background: #fff;
+}
+
+.share-bar {
+  display: inline-block;
+  width: 120px;
+  height: 8px;
+  margin-right: 8px;
+  background: #eaeef2;
+  border-radius: 4px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.share-bar span {
+  display: block;
+  height: 100%;
+  background: #0969da;
+}
+
+ul.recommendations li {
+  margin: 4px 0;
+}
+
+.small {
+  font-size: 12px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
