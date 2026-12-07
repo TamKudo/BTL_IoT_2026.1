@@ -41,6 +41,7 @@ npm run build
 - Tab Lịch sử tối đa 6 giờ. `/readings` chưa có tham số gộp mẫu, nên 24 giờ ở 1 Hz là khoảng 86.400 bản ghi (173 lần gọi API), quá nặng cho trình duyệt. Muốn xem 24 giờ cần backend thêm cách gộp mẫu (ví dụ trung bình mỗi phút).
 - Biểu đồ không tự cập nhật; bấm "Tải lại" hoặc "Bây giờ" để lấy dữ liệu mới.
 - Báo cáo tuần do backend tính sẵn (`python -m backend.reports.weekly_calculator`); dashboard chỉ đọc. Chế độ mẫu chỉ có báo cáo phòng R01 tuần 23/11/2026.
+- Cảnh báo chỉ hiện trên Dashboard khi đang mở tab Tổng quan; chưa gửi qua Telegram. Mốc PM2.5 theo thang AQI 2024 của US EPA (vốn cho trung bình 24 giờ), áp lên số đo tức thời nên chỉ là mức tham khảo để nhắc thông gió.
 - Tab Sự kiện chỉ để xem. Chủ nhà trả lời câu hỏi LLM qua Telegram Bot; dashboard đọc lại câu trả lời qua `GET /api/v1/predictions/{id}/confirmation`.
 
 ## Cấu trúc
@@ -61,6 +62,8 @@ npm run build
 | `src/components/TimeChart.jsx` | Biểu đồ SVG một kênh đo: ngắt đoạn khi mất dữ liệu quá 5 giây, tô vùng nhãn (dải xanh) và sự kiện (dải vàng), rê chuột xem giá trị |
 | `src/lib/history.js` | Hàm thuần cho tab Lịch sử: khung thời gian, chuỗi điểm, đoạn liền, thời gian mất dữ liệu, vùng nhãn/sự kiện |
 | `src/components/Events.jsx` | Tab Sự kiện: lọc theo khoảng (24 giờ / 7 ngày / 30 ngày / tất cả), phòng, nguồn; tự tải lại mỗi 15 giây. Bấm một dòng để xem nhãn thật, các mốc dự đoán 30/60/120 giây và kết quả cuối, lượt LLM xem lại, câu hỏi gửi chủ nhà và câu trả lời, 11 đặc trưng |
+| `src/components/AlertPanel.jsx` | Khung cảnh báo đầu tab Tổng quan (A1–A3), tô màu theo mức; số cảnh báo hiện trên tiêu đề tab trình duyệt |
+| `src/lib/alerts.js` | Hàm thuần dựng cảnh báo: sự kiện đang diễn ra; PM2.5 ≥ 35,5 / 55,5 µg/m³ và CO₂ ≥ 1000 / 1500 ppm (chỉ xét số đo còn mới, cảm biến `ok`); nút mất kết nối, số đo cũ quá 30 giây, cảm biến lỗi hoặc dữ liệu cũ |
 | `src/components/WeeklyReport.jsx` | Tab Báo cáo tuần: chuyển tuần (mặc định tuần đã kết thúc), chọn cả nhà hoặc từng phòng; ô độ phủ, số sự kiện, thời gian; khuyến nghị (hoặc lý do chưa có); bảng nguồn có thanh tỷ trọng PM2.5. Tuần chưa có báo cáo (`NO_REPORT`) hiện câu giải thích thay vì lỗi |
 | `src/lib/report.js` | Hàm thuần cho tab Báo cáo tuần: tuần giờ Việt Nam, nhãn tuần, tổng hợp, tỷ trọng, trạng thái khuyến nghị |
 | `src/lib/events.js` | Hàm thuần cho tab Sự kiện: bộ lọc, tên và đơn vị đặc trưng `features_v1`, ghép dự đoán ML với lượt LLM, so với nhãn thật, câu trả lời và ngữ cảnh |
