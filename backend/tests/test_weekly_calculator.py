@@ -25,7 +25,9 @@ from backend.reports.weekly_calculator import (
     calculate_and_store_weekly_reports,
     calculate_weekly_reports,
     main,
+    resolve_weekly_recommender,
 )
+from llm.weekly_recommender import recommend as r1_recommend
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = json.loads((REPO_ROOT / 'contracts' / 'v1.schema.json').read_text(encoding='utf-8'))
@@ -481,6 +483,8 @@ class TestWeeklyCalculator(unittest.TestCase):
         register_node(cli_db, 'N01', 'H01', 'R01', is_reference=True)
         cli_db.close()
 
+        self.assertIs(resolve_weekly_recommender(), r1_recommend)
+
         stdout = io.StringIO()
         with redirect_stdout(stdout):
             rc = main(['--home', 'H01', '--week-start', '2026-11-23', '--db', db_file, '--dry-run'])
@@ -489,6 +493,16 @@ class TestWeeklyCalculator(unittest.TestCase):
         self.assertEqual(len(parsed), 2)  # R01 + home-wide
         for item in parsed:
             _assert_weekly_schema(item)
+            self.assertTrue(len(item['recommendations']) >= 1)
+
+        stdout_no_rec = io.StringIO()
+        with redirect_stdout(stdout_no_rec):
+            rc_no_rec = main([
+                '--home', 'H01', '--week-start', '2026-11-23', '--db', db_file, '--no-recommendations', '--dry-run',
+            ])
+        self.assertEqual(rc_no_rec, 0)
+        for item in json.loads(stdout_no_rec.getvalue()):
+            self.assertEqual(item['recommendations'], [])
 
         # Dry-run must NOT have written rows.
         check_db = Database(db_file)

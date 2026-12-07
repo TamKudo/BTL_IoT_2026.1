@@ -58,16 +58,16 @@
   - Tạo `backend/bot/confirmations.py` (`FollowUpTracker`, phân loại 3 dạng câu hỏi số người / Có-Không / chọn nguồn, nút bấm gọn trong giới hạn 64 byte của Telegram) và nối `on_tick` vào `TelegramPoller`.
   - Hỗ trợ tự động đẩy `follow_up_question` mới tới đúng hộ/phòng, lệnh `/questions` xem câu hỏi chờ, nút khoảng (`1-3`, `4-6`, `7-10`, `>10`), nhập số nguyên cụ thể (`⌨️ Nhập số cụ thể`), `Idempotency-Key` và xử lý `409 CONFLICT` đa thành viên.
   - Kiểm thử đầy đủ trong `backend/tests/test_bot_confirmations.py`.
-- [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 & F7 để nối bản thật:**
-  - Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py`) của Phúc.
-  - Nối hàm diễn đạt khuyến nghị báo cáo tuần (`recommendations`) của Phúc vào `backend/reports/weekly_calculator.py`.
+- [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 để nối bản LLM review thật:**
+  - [x] Đã nối hàm diễn đạt khuyến nghị báo cáo tuần R1 (`llm.weekly_recommender.recommend`) vào `backend/reports/weekly_calculator.py` (mặc định bật khi chạy CLI, hỗ trợ `--no-recommendations`).
+  - [ ] Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py` — L3) của Phúc.
 - [x] **Chặng 10A — Khung điều phối realtime Backend ↔ ML ↔ LLM (`backend/app/workers/ml_orchestrator.py`):**
   - Thêm cấu hình `ML_PIPELINE_MODE=off|rule|model` (`backend/app/core/config.py`, `.env.example`), `resolve_ml_pipeline()`, `ThanhMlPipelineAdapter` (khớp trực tiếp chữ ký `ml.detector.PM25Detector`, `ml.features.extract_features`, `ml.baseline.build_rule_prediction` của Thành, giữ buffer nền ≥ 30s trước `start_at`, bỏ `received_at` để hoạt động đồng nhất cả realtime lẫn replay) và `RealtimeMlOrchestrator` (hàng đợi nền không chặn ingest MQTT, gắn lifespan trong `create_app()`).
   - Tự động điều phối trọn vòng đời sự kiện theo Contract 2.3: `create_event` → dự đoán sớm `30s/60s/120s` + `patch_event(ongoing)` → `patch_event(closed)` + dự đoán `final` (`window_s=null`) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` (gộp ngữ cảnh nhân quả từ `user_confirmation_json` cùng sự kiện nếu có, giữ nguyên ML gốc khi timeout/503) để Telegram Bot tự đẩy `follow_up_question`.
   - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_ml_orchestrator.py`.
 - [ ] **Chặng 10B — Ghép bản `ml/` thật của Thành & Bàn giao dataset thật M4:**
-  - Xác minh chạy thật `ML_PIPELINE_MODE=rule` / `model` sau khi Thành merge nhánh `feat/thanh_ml3` (ML-03..ML-05) và mô hình RF/XGB vào `main`.
-  - Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá.
+  - [x] Đã xác minh chạy thật `ML_PIPELINE_MODE=rule` với `ml.detector`, `ml.features`, `ml.baseline` (PR #14 của Thành) nối `RealtimeMlOrchestrator` + `llm.mock_reviewer` trên kịch bản `frying`.
+  - [ ] Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá, và xác minh `ML_PIPELINE_MODE=model` khi Thành có RF/XGB.
 - [x] **Chặng 11A — Công cụ phát lại demo & dự phòng bảo vệ (`backend/scripts/replay_demo.py`):**
   - Hỗ trợ 3 nguồn dữ liệu chuẩn Contract v1: kịch bản tích hợp sẵn (`frying` 155s đủ mốc 30/60/120s, `occupied_room` 85s kích hoạt câu hỏi Telegram, `spike` 40s thiếu SGP40/SCD40), file JSONL/JSON (`export_dataset.py` `readings.jsonl`, output `ml.replay`, fixture) và đọc trực tiếp từ SQLite DB đã thu (`--from-db`).
   - Hỗ trợ phát tốc độ thật (`--speed 1`), tua nhanh (`--speed 5`), bắn tức thời (`--speed 0`), giới hạn khoảng trống (`--max-gap-s`), dịch chuyển timestamp an toàn không bao giờ gây `CLOCK_SKEW_FUTURE`, đổi mã demo (`--remap-*`), gửi `status online` / `LWT`, và xuất bản ghi ẩn danh (`--export-jsonl`, `--dry-run`) cho M6.

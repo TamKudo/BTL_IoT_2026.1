@@ -39,6 +39,7 @@ from backend.app.workers.ml_orchestrator import (
 from backend.app.workers.mqtt_client import MqttIngestBridge
 from backend.bot.api_client import BackendApiClient
 from backend.bot.confirmations import FollowUpTracker
+from backend.scripts.replay_demo import build_builtin_scenario
 from llm.mock_reviewer import MODEL_VERSION as MOCK_LLM_MODEL
 from llm.mock_reviewer import mock_review
 
@@ -305,11 +306,18 @@ class TestMlOrchestrator(unittest.TestCase):
             load_settings(env={'ML_PIPELINE_MODE': 'xgb'})
 
         self.assertIsNone(resolve_ml_pipeline('off'))
-        # Before Thành merges ml/detector.py or ml/pipeline.py onto main, both degrade safely to None.
-        self.assertIsNone(resolve_ml_pipeline('rule'))
+        # Thành's ML-03..ML-05 modules are now merged on main -> 'rule' resolves cleanly to ThanhMlPipelineAdapter.
+        self.assertIsInstance(resolve_ml_pipeline('rule'), ThanhMlPipelineAdapter)
+        # Before ml.pipeline is added for RF/XGB, 'model' degrades safely to None.
         self.assertIsNone(resolve_ml_pipeline('model'))
         with self.assertRaises(ValueError):
             resolve_ml_pipeline('invalid')
+
+        with patch(
+            'backend.app.workers.ml_orchestrator.importlib.import_module',
+            side_effect=ModuleNotFoundError('ml.detector'),
+        ):
+            self.assertIsNone(resolve_ml_pipeline('rule'))
 
         fake_mods = {
             'ml.detector': types.SimpleNamespace(PM25Detector=_FakeThanhDetector),
@@ -676,6 +684,41 @@ class TestMlOrchestrator(unittest.TestCase):
 
             self.assertFalse(app.state.ml_orchestrator.is_running)
             self.assertEqual(seen_by_custom_hook, [1])
+
+    def test_real_thanh_rule_pipeline_end_to_end_with_replay_frying(self) -> None:
+        real_pipeline = resolve_ml_pipeline('rule')
+        self.assertIsNotNone(real_pipeline)
+        assert real_pipeline is not None
+
+        orch = RealtimeMlOrchestrator(self.db, self.settings, pipeline=real_pipeline, llm_reviewer=mock_review)
+        bridge = MqttIngestBridge(self.db, self.settings, on_reading=orch.process_reading)
+        for pkt in build_builtin_scenario('frying', home_id='H01', room_id='R01', node_id='N01'):
+            res = bridge.handle_message(
+                'iot/v1/H01/N01/telemetry',
+                json.dumps(pkt),
+                received_at='2026-12-07T04:00:00.000Z',
+            )
+            self.assertEqual(res.status, 'inserted')
+
+        app = create_app(self.settings, self.db, llm_reviewer=mock_review)
+        with TestClient(app) as client:
+            ev_list = client.get('/api/v1/events?home_id=H01', headers=self.user_hdr).json()
+            self.assertEqual(len(ev_list['items']), 1)
+            event_id = ev_list['items'][0]['event_id']
+            detail = client.get(f'/api/v1/events/{event_id}', headers=self.user_hdr).json()
+            _assert_def(detail, 'event')
+            self.assertEqual(detail['status'], 'closed')
+            ml_preds = [p for p in detail['predictions'] if p['method'] == 'rule']
+            llm_preds = [p for p in detail['predictions'] if p['method'] == 'llm']
+            self.assertEqual([p['window_s'] for p in ml_preds], [30, 60, 120, None])
+            # Early windows (30/60/120s) during active frying classify 'frying'; final after 10s recovery returns 'unknown'.
+            self.assertEqual([p['source_label'] for p in ml_preds], ['frying', 'frying', 'frying', 'unknown'])
+            self.assertEqual(len(llm_preds), 4)
+            self.assertEqual(
+                [p['follow_up_question'] for p in llm_preds[:3]],
+                ['Lúc đó có ai đang chiên xào không?'] * 3,
+            )
+            self.assertEqual(llm_preds[3]['follow_up_question'], 'Lúc đó trong phòng đang có hoạt động gì?')
 
 
 if __name__ == '__main__':

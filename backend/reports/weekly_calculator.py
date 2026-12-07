@@ -7,6 +7,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import math
 import sqlite3
@@ -41,6 +42,20 @@ MIN_COVERAGE_FOR_RECOMMENDATIONS = 0.7
 DEFAULT_LLM_TIMEOUT_S = 10.0
 
 WeeklyRecommenderFn = Callable[[dict[str, Any]], list[str]]
+
+
+def resolve_weekly_recommender() -> WeeklyRecommenderFn | None:
+    """Resolve Phúc's R1 weekly recommender (`llm.weekly_recommender.recommend`) safely."""
+    try:
+        module = importlib.import_module('llm.weekly_recommender')
+    except ModuleNotFoundError:
+        logger.warning('Chưa có module llm.weekly_recommender; recommendations tạm trả []')
+        return None
+    fn = getattr(module, 'recommend', None)
+    if not callable(fn):
+        logger.warning('Module llm.weekly_recommender thiếu hàm recommend(stats) hợp lệ; trả []')
+        return None
+    return fn
 
 
 @dataclass(frozen=True)
@@ -508,10 +523,12 @@ def main(argv: list[str] | None = None) -> int:
         help='Số giây dự kiến thu mẫu mỗi phòng theo lịch (vd: 604800 cho đủ 7 ngày)',
     )
     parser.add_argument('--db', default=None, help='Đường dẫn SQLite DB (mặc định lấy DB_PATH từ .env)')
+    parser.add_argument('--no-recommendations', action='store_true', help='Tắt hàm diễn đạt khuyến nghị R1 (trả [])')
     parser.add_argument('--dry-run', action='store_true', help='Chỉ tính và in JSON, không ghi vào CSDL')
     args = parser.parse_args(argv)
 
     settings = load_settings()
+    recommender = None if args.no_recommendations else resolve_weekly_recommender()
     db = Database(args.db or settings.db_path)
     try:
         db.init_schema()
@@ -522,6 +539,7 @@ def main(argv: list[str] | None = None) -> int:
             week_start=args.week_start,
             room_id=args.room,
             expected_seconds=args.expected_seconds,
+            recommender=recommender,
             llm_timeout_s=settings.llm_timeout_s,
         )
     except AppError as exc:

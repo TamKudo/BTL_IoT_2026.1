@@ -27,7 +27,9 @@ describe('createMockApi', () => {
   it('trả lỗi giống backend cho dữ liệu không có', async () => {
     await expect(api.getNodeStatus('N99')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     await expect(api.getEvent('E999')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(api.getWeeklyReport({ week_start: '2026-11-30' })).rejects.toMatchObject({ code: 'NO_REPORT' });
+    await expect(api.getWeeklyReport({ week_start: '2026-11-30', room_id: 'R01' })).rejects.toMatchObject({ code: 'NO_REPORT' });
+    // Fixture chỉ có báo cáo phòng R01, không có báo cáo cả hộ.
+    await expect(api.getWeeklyReport({ week_start: '2026-11-23' })).rejects.toMatchObject({ code: 'NO_REPORT' });
   });
 
   it('có chi tiết sự kiện kèm dự đoán ML và LLM', async () => {
@@ -38,9 +40,9 @@ describe('createMockApi', () => {
   });
 
   it('mỗi lần gọi trả bản sao, sửa không ảnh hưởng lần sau', async () => {
-    const first = await api.getWeeklyReport({ week_start: '2026-11-23' });
+    const first = await api.getWeeklyReport({ week_start: '2026-11-23', room_id: 'R01' });
     first.recommendations.push('sửa thử');
-    const second = await api.getWeeklyReport({ week_start: '2026-11-23' });
+    const second = await api.getWeeklyReport({ week_start: '2026-11-23', room_id: 'R01' });
     expect(second.recommendations).toEqual([]);
   });
 });
