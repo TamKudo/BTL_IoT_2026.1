@@ -153,7 +153,8 @@ class MqttIngestBridge:
 
 
 def _default_mqtt_client(client_id: str) -> mqtt.Client:
-    return mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
+    # Keep subscriptions and queued QoS 1 readings while the worker reconnects.
+    return mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id, clean_session=False)
 
 
 class MqttWorker:

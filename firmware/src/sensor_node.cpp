@@ -1,20 +1,26 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <AsyncMqttClient.h>
+#include <LittleFS.h>
 #include <WiFi.h>
 #include <Wire.h>
 #include <cstring>
+#include <esp_partition.h>
 #include <sys/time.h>
 #include <time.h>
 #include "config.h"
 #include "sensor_protocol.h"
+#include "telemetry_spool.h"
 
 // Bench firmware for SDS011 + SGP40 + SCD40. Contract v1 retains old flag names.
 constexpr uint8_t kScdAddress = 0x62;
 constexpr uint8_t kSgpAddress = 0x59;
 constexpr uint32_t kPollIntervalMs = 1000;
 constexpr uint32_t kStaleAfterMs = 15000;
+constexpr uint32_t kMqttAckTimeoutMs = 10000;
+constexpr char kSpoolMount[] = "/littlefs";
 AsyncMqttClient mqtt;
+TelemetrySpool telemetrySpool;
 HardwareSerial sds(2);
 String telemetryTopic, statusTopic, offlinePayload, clientId, bootId;
 uint32_t seq = 0, lastPoll = 0, lastWifiAttempt = 0, lastMqttAttempt = 0;
@@ -27,6 +33,64 @@ bool sdsSeen = false, sdsError = false, sgpError = false;
 uint32_t lastSgpScan = 0;
 uint8_t sdsFrame[10];
 uint8_t sdsLength = 0;
+size_t recoveredPending = 0;
+uint32_t droppedSamples = 0;
+uint32_t lastMqttSend = 0;
+uint16_t inFlightPacket = 0;
+bool spoolReady = false, brokerConnected = false, liveSession = false, onlineAnnounced = false;
+enum class MqttEventType : uint8_t { Connected, Disconnected, Ack };
+struct MqttEvent {
+  MqttEventType type;
+  uint16_t packet;
+};
+QueueHandle_t mqttEvents = nullptr;
+
+bool partitionErased() {
+  const esp_partition_t *partition = esp_partition_find_first(
+      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, "spiffs");
+  if (!partition) return false;
+  uint8_t block[512];
+  for (size_t offset = 0; offset < partition->size; offset += sizeof(block)) {
+    const size_t length = min(sizeof(block), partition->size - offset);
+    if (esp_partition_read(partition, offset, block, length) != ESP_OK) return false;
+    for (size_t i = 0; i < length; ++i) {
+      if (block[i] != 0xff) return false;
+    }
+    yield();
+  }
+  return true;
+}
+
+bool openSpool() {
+  if (!LittleFS.begin(false, kSpoolMount) &&
+      !(partitionErased() && LittleFS.begin(true, kSpoolMount))) {
+    return false;  // Never format a partition that might contain pending samples.
+  }
+  if (!telemetrySpool.begin(kSpoolMount)) return false;
+  recoveredPending = telemetrySpool.size();
+  if (recoveredPending) {
+    char payload[TelemetrySpool::kMaxPayload];
+    size_t length;
+    JsonDocument previous;
+    if (!telemetrySpool.peek(payload, length) || deserializeJson(previous, payload, length)) return false;
+    if (previous["home_id"] != HOME_ID || previous["room_id"] != ROOM_ID ||
+        previous["node_id"] != NODE_ID) {
+      Serial.println("Stored telemetry belongs to another home/room/node; restore its configuration");
+      return false;
+    }
+  }
+  Serial.printf("Telemetry spool: recovered=%u capacity=%u\n",
+                static_cast<unsigned>(recoveredPending),
+                static_cast<unsigned>(TelemetrySpool::kCapacity));
+  return true;
+}
+
+void postMqttEvent(MqttEventType type, uint16_t packet = 0) {
+  const MqttEvent event{type, packet};
+  if (xQueueSend(mqttEvents, &event, 0) != pdTRUE) {
+    Serial.println("MQTT event queue full; pending telemetry remains on flash");
+  }
+}
 
 bool command(uint16_t value) {
   Wire.beginTransmission(kScdAddress);
@@ -149,20 +213,19 @@ void pollScd() {
   Serial.printf("SCD40 CO2=%u ppm T=%.2f C RH=%.2f %%\n", co2, temperature, humidity);
 }
 
-void publishStatus(bool online) {
+uint16_t publishStatus() {
   JsonDocument doc;
   doc["schema_version"] = "1.0";
   doc["home_id"] = HOME_ID;
   doc["node_id"] = NODE_ID;
   doc["boot_id"] = bootId;
-  doc["online"] = online;
+  doc["online"] = true;
   String body;
   serializeJson(doc, body);
-  if (mqtt.connected()) mqtt.publish(statusTopic.c_str(), 1, true, body.c_str());
+  return mqtt.publish(statusTopic.c_str(), 1, true, body.c_str());
 }
 
-void publishTelemetry(uint32_t now) {
-  if (!mqtt.connected()) return;
+void recordTelemetry(uint32_t now) {
   const bool synced = clockSynced();
   const bool fresh = scdSeen && !scdError && now - scdSampleAt < kStaleAfterMs;
   const bool freshSds = sdsSeen && !sdsError && now - sdsSampleAt < 5000;
@@ -177,7 +240,7 @@ void publishTelemetry(uint32_t now) {
   doc["room_id"] = ROOM_ID;
   doc["node_id"] = NODE_ID;
   doc["boot_id"] = bootId;
-  doc["seq"] = seq;
+  doc["seq"] = seq++;
   doc["uptime_ms"] = now;
   doc["time_synced"] = synced;
   if (synced) doc["timestamp"] = utcAt(nowUtcMs);
@@ -199,12 +262,68 @@ void publishTelemetry(uint32_t now) {
   flags["sds011"] = sdsFlag;
   flags["sgp40"] = sgpError ? "error" : "ok";
   flags["scd40"] = scdFlag;
-  String body;
-  serializeJson(doc, body);
-  uint16_t packetId = mqtt.publish(telemetryTopic.c_str(), 1, false, body.c_str());
-  if (packetId == 0) { Serial.println("MQTT publish failed"); return; }
-  Serial.printf("MQTT seq=%lu scd=%s ntp=%d\n", static_cast<unsigned long>(seq), scdFlag, synced);
-  ++seq;
+  char payload[TelemetrySpool::kMaxPayload];
+  const size_t length = measureJson(doc);
+  auto result = TelemetrySpool::Result::Error;
+  if (spoolReady && !doc.overflowed() && length && length <= sizeof(payload) &&
+      serializeJson(doc, payload, sizeof(payload)) == length) {
+    result = telemetrySpool.append(payload, length);
+  }
+  if (result != TelemetrySpool::Result::Stored) {
+    Serial.printf("Telemetry %s seq=%lu dropped_samples=%lu\n",
+                  result == TelemetrySpool::Result::Full ? "queue full" : "storage error",
+                  static_cast<unsigned long>(seq - 1),
+                  static_cast<unsigned long>(++droppedSamples));
+  }
+}
+
+void serviceMqtt(uint32_t now) {
+  MqttEvent event;
+  while (xQueueReceive(mqttEvents, &event, 0) == pdTRUE) {
+    if (event.type != MqttEventType::Ack) {
+      brokerConnected = event.type == MqttEventType::Connected;
+      inFlightPacket = 0;
+      onlineAnnounced = false;
+      Serial.println(brokerConnected ? "MQTT connected" : "MQTT disconnected");
+    } else if (event.packet == inFlightPacket && brokerConnected) {
+      inFlightPacket = 0;
+      if (liveSession && !onlineAnnounced) {
+        onlineAnnounced = true;
+      } else if (!telemetrySpool.acknowledge()) {
+        spoolReady = false;
+        Serial.println("Failed to advance telemetry spool after PUBACK");
+      } else if (recoveredPending && --recoveredPending == 0) {
+        Serial.println("Recovered telemetry sent; opening current boot MQTT session");
+        mqtt.disconnect();
+        return;
+      }
+    }
+  }
+  if (!brokerConnected || !mqtt.connected()) return;
+  if (inFlightPacket) {
+    if (now - lastMqttSend >= kMqttAckTimeoutMs) {
+      Serial.println("MQTT PUBACK timeout; reconnecting with telemetry kept on flash");
+      mqtt.disconnect(true);
+    }
+    return;
+  }
+  if (!liveSession && !recoveredPending) return;  // Wait for the history session to close.
+  if (now - lastMqttSend < 20) return;
+  if (liveSession && !onlineAnnounced) {
+    inFlightPacket = publishStatus();
+  } else if (spoolReady && telemetrySpool.size()) {
+    char payload[TelemetrySpool::kMaxPayload];
+    size_t length;
+    if (!telemetrySpool.peek(payload, length)) {
+      spoolReady = false;
+      Serial.println("Cannot read pending telemetry from flash");
+      return;
+    }
+    inFlightPacket = mqtt.publish(telemetryTopic.c_str(), 1, false, payload, length);
+  } else {
+    return;
+  }
+  lastMqttSend = now;
 }
 
 void setup() {
@@ -231,9 +350,6 @@ void setup() {
 #if defined(MQTT_USERNAME) && defined(MQTT_PASSWORD)
   if (strlen(MQTT_USERNAME)) mqtt.setCredentials(MQTT_USERNAME, MQTT_PASSWORD);
 #endif
-  mqtt.setWill(statusTopic.c_str(), 1, true, offlinePayload.c_str());
-  mqtt.onConnect([](bool) { Serial.println("MQTT connected"); publishStatus(true); });
-  mqtt.onDisconnect([](AsyncMqttClientDisconnectReason) { Serial.println("MQTT disconnected"); });
   configured = strcmp(WIFI_SSID, "YOUR_WIFI") != 0 &&
                strcmp(WIFI_PASSWORD, "YOUR_PASSWORD") != 0 &&
                strcmp(MQTT_HOST, "192.168.1.10") != 0;
@@ -241,6 +357,19 @@ void setup() {
     Serial.println("Set WIFI_SSID, WIFI_PASSWORD and MQTT_HOST in ignored src/config.h");
     return;
   }
+  spoolReady = openSpool();
+  if (!spoolReady) {
+    Serial.println("Telemetry spool unavailable; acquisition cannot save samples");
+  }
+  mqttEvents = xQueueCreate(8, sizeof(MqttEvent));
+  if (!mqttEvents) {
+    configured = false;
+    Serial.println("Cannot allocate MQTT event queue");
+    return;
+  }
+  mqtt.onConnect([](bool) { postMqttEvent(MqttEventType::Connected); });
+  mqtt.onDisconnect([](AsyncMqttClientDisconnectReason) { postMqttEvent(MqttEventType::Disconnected); });
+  mqtt.onPublish([](uint16_t packet) { postMqttEvent(MqttEventType::Ack, packet); });
   WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
     if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
       Serial.printf("WiFi disconnected reason=%u\n", info.wifi_sta_disconnected.reason);
@@ -279,6 +408,7 @@ void loop() {
     delay(1);
     return;
   }
+  serviceMqtt(now);
   if (WiFi.status() != WL_CONNECTED) {
     ntpStarted = false;
     if (now - lastWifiAttempt >= 10000) {
@@ -292,8 +422,13 @@ void loop() {
       ntpStarted = true;
       Serial.print("WiFi connected, IP="); Serial.println(WiFi.localIP());
     }
-    if (!mqtt.connected() && now - lastMqttAttempt >= 5000) {
+    if (!brokerConnected && !mqtt.connected() && now - lastMqttAttempt >= 5000) {
       lastMqttAttempt = now;
+      if (!liveSession && (!spoolReady || !recoveredPending)) {
+        // No current-boot LWT during backlog replay: the backend must learn boot IDs in order.
+        liveSession = true;
+        mqtt.setWill(statusTopic.c_str(), 1, true, offlinePayload.c_str());
+      }
       mqtt.connect();
       Serial.println("MQTT connecting");
     }
@@ -305,7 +440,7 @@ void loop() {
     sgpError = !pollSgp(scdSeen && !scdError && sampledAt - scdSampleAt < kStaleAfterMs);
     if (sgpError) Serial.println("SGP40 not responding at 0x59 or invalid CRC");
     scanSgpIfNeeded(sampledAt);
-    publishTelemetry(millis());
+    recordTelemetry(millis());
   }
   delay(1);
 }
