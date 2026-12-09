@@ -9,8 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from paho.mqtt import client as mqtt
 
 from backend.app.api.main import create_app
 from backend.app.core.config import Settings, TokenInfo, load_settings
@@ -87,6 +89,15 @@ class TestMqttWorkerAndBridge(unittest.TestCase):
     def tearDown(self) -> None:
         self.db.close()
         self._tmp.cleanup()
+
+    def test_default_worker_keeps_mqtt_session_for_configured_client_id(self) -> None:
+        with patch('backend.app.workers.mqtt_client.mqtt.Client') as client:
+            MqttWorker(self.settings, self.db)
+        client.assert_called_once_with(
+            mqtt.CallbackAPIVersion.VERSION2,
+            client_id='test-worker',
+            clean_session=False,
+        )
 
     def test_parse_v1_topic_and_new_config_fields(self) -> None:
         self.assertEqual(parse_v1_topic('iot/v1/H01/N01/telemetry'), ('H01', 'N01', 'telemetry'))

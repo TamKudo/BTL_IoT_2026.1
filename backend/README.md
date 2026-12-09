@@ -63,6 +63,26 @@ Mở một cửa sổ PowerShell riêng để xem trực tiếp mọi gói tin v
 
 > **Lưu ý khi ghép ESP32 thật qua Wi-Fi/Hotspot (M2):** Mặc định Mosquitto v2 chạy ở chế độ `local only` (`127.0.0.1`). Khi Tâm kết nối ESP32 từ mạng LAN vào laptop chạy Broker, cần khởi động Mosquitto với file cấu hình có `listener 1883` (kèm tài khoản/mật khẩu) và mở Windows Firewall cho cổng TCP `1883`.
 
+**Khi thu dữ liệu thật:** Backend giữ phiên MQTT bằng `MQTT_CLIENT_ID` cố định
+và `clean_session=False`. Bổ sung các dòng sau vào cấu hình Mosquitto để
+phiên và các gói QoS 1 đang chờ còn tồn tại sau khi broker khởi động lại.
+Thay đường dẫn bằng thư mục local có quyền ghi trên máy của bạn.
+
+```conf
+persistence true
+persistence_location D:/Documents/BTL_IoT_2026.1/local/
+persistence_file mosquitto-pilot.db
+autosave_interval 30
+max_queued_messages 2400
+```
+
+Trong lần cấu hình đầu tiên, bật broker, bật một backend với ID cố định,
+đợi broker báo `Sending SUBACK` cho backend, rồi mới cấp nguồn cho ESP32.
+Khi thử restart broker, dùng `Ctrl+C` để Mosquitto lưu phiên trước khi tắt.
+Giới hạn 2.400 gói chờ đủ cho bộ đệm 1.200 mẫu của một nút pilot. PUBACK
+của Mosquitto xác nhận broker nhận gói. Nếu laptop tắt đột ngột, các gói
+broker chưa kịp lưu xuống đĩa vẫn có thể mất.
+
 ---
 
 ## 3. Khởi động Backend v1 & kiểm tra luồng MQTT → DB → API
