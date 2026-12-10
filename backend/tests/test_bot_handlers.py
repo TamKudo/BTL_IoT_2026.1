@@ -96,8 +96,9 @@ class TestBotHandlersAndApiClient(unittest.TestCase):
         self.router.handle_update(_cb_update('cb-2', 9001, 101, 'draft:toggle:hood_on'))  # True
         self.router.handle_update(_cb_update('cb-3', 9001, 101, 'draft:toggle:window_open'))  # True
         self.router.handle_update(_cb_update('cb-4', 9001, 101, 'draft:toggle:window_open'))  # False
-        for idx in range(3):  # None -> 0 -> 1 -> 2
-            self.router.handle_update(_cb_update(f'cb-occ-{idx}', 9001, 101, 'draft:occ'))
+        self.router.handle_update(_cb_update('cb-occ-menu', 9001, 101, 'draft:occ'))
+        self.assertIn('Chọn số người', self.tg.edited[-1]['text'])
+        self.router.handle_update(_cb_update('cb-occ-2', 9001, 101, 'draft:occ:2'))
         self.router.handle_update(_cb_update('cb-qual', 9001, 101, 'draft:qual'))  # uncertain
         self.router.handle_update(_cb_update('cb-confirm-1', 9001, 101, 'draft:confirm'))
 
@@ -174,6 +175,48 @@ class TestBotHandlersAndApiClient(unittest.TestCase):
 
         self.assertEqual(format_vn_time(None), '—')
         self.assertEqual(format_duration('2026-11-26T01:00:00Z', '2026-11-26T02:15:00Z'), '1 giờ 15 phút')
+
+    def test_draft_occupancy_quick_pick_clear_and_custom_number_input(self) -> None:
+        self.router.handle_update(_cb_update('cb-src', 9001, 401, 'new_src:occupied_room'))
+
+        # Quick-pick > 4 (e.g. 8) works directly without cycling back to 1.
+        self.router.handle_update(_cb_update('cb-open', 9001, 401, 'draft:occ'))
+        buttons = [
+            btn['callback_data']
+            for row in self.tg.edited[-1]['reply_markup']['inline_keyboard']
+            for btn in row
+        ]
+        self.assertIn('draft:occ:8', buttons)
+        self.assertIn('draft:occ:10', buttons)
+        self.assertIn('draft:occ:asknum', buttons)
+
+        self.router.handle_update(_cb_update('cb-pick-8', 9001, 401, 'draft:occ:8'))
+        self.assertIn('Số người: 8', self.tg.edited[-1]['text'])
+
+        # Clear back to unknown.
+        self.router.handle_update(_cb_update('cb-open-2', 9001, 401, 'draft:occ'))
+        self.router.handle_update(_cb_update('cb-none', 9001, 401, 'draft:occ:none'))
+        self.assertNotIn('Số người:', self.tg.edited[-1]['text'])
+
+        # Enter custom number (> 10), rejecting invalid inputs first.
+        self.router.handle_update(_cb_update('cb-open-3', 9001, 401, 'draft:occ'))
+        self.router.handle_update(_cb_update('cb-ask', 9001, 401, 'draft:occ:asknum'))
+        self.assertIn('Nhập số người', self.tg.edited[-1]['text'])
+
+        self.router.handle_update(_msg_update(9001, 'mười lăm'))
+        self.assertIn('từ 0 đến 1000', self.tg.sent[-1]['text'])
+        self.router.handle_update(_msg_update(9001, '1001'))
+        self.assertIn('từ 0 đến 1000', self.tg.sent[-1]['text'])
+
+        self.router.handle_update(_msg_update(9001, '15'))
+        self.assertIn('Số người: 15', self.tg.sent[-1]['text'])
+
+        # Confirm draft -> saved in SQLite with occupancy=15.
+        self.router.handle_update(_cb_update('cb-go', 9001, 402, 'draft:confirm'))
+        labels = self.api.list_labels(home_id='H01', room_id='R01')
+        self.assertEqual(len(labels), 1)
+        self.assertEqual(labels[0]['source_label'], 'occupied_room')
+        self.assertEqual(labels[0]['context'], {'occupancy': 15})
 
 
 if __name__ == '__main__':

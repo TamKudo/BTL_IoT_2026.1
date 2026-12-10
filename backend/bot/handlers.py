@@ -20,6 +20,8 @@ from backend.bot.keyboards import (
     LabelDraft,
     active_sessions_keyboard,
     context_draft_keyboard,
+    draft_occupancy_keyboard,
+    draft_occupancy_number_keyboard,
     format_active_list_text,
     format_context_summary,
     format_draft_text,
@@ -37,7 +39,7 @@ from backend.bot.keyboards import (
 )
 
 _BOOL_FIELDS = frozenset({'door_open', 'window_open', 'fan_on', 'hood_on'})
-_OCC_CYCLE: tuple[int | None, ...] = (None, 0, 1, 2, 3, 4)
+_MAX_OCCUPANCY = 1000
 
 
 class TelegramSender(Protocol):
@@ -52,11 +54,6 @@ class TelegramSender(Protocol):
 
 def _next_tri(val: bool | None) -> bool | None:
     return True if val is None else (False if val is True else None)
-
-
-def _next_occ(val: int | None) -> int | None:
-    idx = _OCC_CYCLE.index(val) if val in _OCC_CYCLE else 0
-    return _OCC_CYCLE[(idx + 1) % len(_OCC_CYCLE)]
 
 
 class BotRouter:
@@ -77,6 +74,7 @@ class BotRouter:
         self._drafts: dict[str, LabelDraft] = {}
         self._followups = FollowUpTracker(settings, api)
         self._awaiting_number: dict[str, tuple[str, int | None]] = {}
+        self._awaiting_draft_occ: dict[str, int | None] = {}
 
     def dispatch_pending_followups(self) -> int:
         return self._followups.dispatch_all(self._tg.send_message)
@@ -130,6 +128,10 @@ class BotRouter:
         cmd = text.split()[0].split('@')[0].lower() if text.startswith('/') else ''
         if cmd:
             self._awaiting_number.pop(chat_id, None)
+            self._awaiting_draft_occ.pop(chat_id, None)
+        elif chat_id in self._awaiting_draft_occ:
+            self._handle_draft_occ_reply(chat_id, target, text)
+            return
         elif chat_id in self._awaiting_number:
             self._handle_number_reply(chat_id, msg, text)
             return
@@ -163,6 +165,7 @@ class BotRouter:
 
     def _open_new_picker(self, chat_id: str, target: TelegramChatTarget, *, message_id: int | None = None) -> None:
         self._drafts.pop(chat_id, None)
+        self._awaiting_draft_occ.pop(chat_id, None)
         self._reply(
             chat_id,
             f'📌 Chọn nguồn phát thải đang diễn ra tại {target.home_id} / {target.room_id}:',
@@ -215,27 +218,82 @@ class BotRouter:
     ) -> None:
         if data == 'draft:cancel':
             self._drafts.pop(chat_id, None)
+            self._awaiting_draft_occ.pop(chat_id, None)
             self._reply(chat_id, '❌ Đã hủy thao tác tạo phiên nhãn.', reply_markup=main_menu_keyboard(), message_id=message_id)
             return
         draft = self._drafts.get(chat_id)
         if draft is None:
+            self._awaiting_draft_occ.pop(chat_id, None)
             self._reply(
                 chat_id, '⚠️ Phiên nháp đã kết thúc hoặc hết hạn. Bấm /new để tạo mới.', reply_markup=main_menu_keyboard(), message_id=message_id
             )
             return
         if data.startswith('draft:toggle:'):
+            self._awaiting_draft_occ.pop(chat_id, None)
             field = data.split(':', 2)[2]
             if field in _BOOL_FIELDS:
                 setattr(draft, field, _next_tri(getattr(draft, field)))
             self._refresh_draft(chat_id, target, draft, message_id)
         elif data == 'draft:occ':
-            draft.occupancy = _next_occ(draft.occupancy)
+            self._awaiting_draft_occ.pop(chat_id, None)
+            cur = 'chưa rõ' if draft.occupancy is None else f'{draft.occupancy} người'
+            self._reply(
+                chat_id,
+                f'👥 Chọn số người trong phòng ({target.home_id} / {target.room_id}) — hiện tại: {cur}.\n'
+                'Chọn nhanh bên dưới hoặc bấm "Nhập số cụ thể":',
+                reply_markup=draft_occupancy_keyboard(),
+                message_id=message_id,
+            )
+        elif data == 'draft:occ:back':
+            self._awaiting_draft_occ.pop(chat_id, None)
             self._refresh_draft(chat_id, target, draft, message_id)
+        elif data == 'draft:occ:none':
+            self._awaiting_draft_occ.pop(chat_id, None)
+            draft.occupancy = None
+            self._refresh_draft(chat_id, target, draft, message_id)
+        elif data == 'draft:occ:asknum':
+            self._awaiting_number.pop(chat_id, None)
+            self._awaiting_draft_occ[chat_id] = message_id
+            self._reply(
+                chat_id,
+                '⌨️ Nhập số người trong phòng (số nguyên từ 0 đến 1000, ví dụ: 7) và gửi lại trong khung chat:',
+                reply_markup=draft_occupancy_number_keyboard(),
+                message_id=message_id,
+            )
+        elif data.startswith('draft:occ:'):
+            raw_num = data.split(':', 2)[2]
+            if raw_num.isdigit() and int(raw_num) <= _MAX_OCCUPANCY:
+                self._awaiting_draft_occ.pop(chat_id, None)
+                draft.occupancy = int(raw_num)
+                self._refresh_draft(chat_id, target, draft, message_id)
         elif data == 'draft:qual':
+            self._awaiting_draft_occ.pop(chat_id, None)
             draft.label_quality = 'uncertain' if draft.label_quality == 'confirmed' else 'confirmed'
             self._refresh_draft(chat_id, target, draft, message_id)
         elif data == 'draft:confirm':
+            self._awaiting_draft_occ.pop(chat_id, None)
             self._confirm_draft(chat_id, target, draft, cb_id, message_id)
+
+    def _handle_draft_occ_reply(self, chat_id: str, target: TelegramChatTarget, text: str) -> None:
+        draft = self._drafts.get(chat_id)
+        if draft is None:
+            self._awaiting_draft_occ.pop(chat_id, None)
+            self._tg.send_message(
+                chat_id,
+                '⚠️ Phiên nháp đã kết thúc hoặc hết hạn. Bấm /new để tạo mới.',
+                reply_markup=main_menu_keyboard(),
+            )
+            return
+        if not text.isdigit() or int(text) > _MAX_OCCUPANCY:
+            self._tg.send_message(
+                chat_id,
+                '⚠️ Vui lòng nhập một số nguyên từ 0 đến 1000 (ví dụ: 7), hoặc bấm nút bên dưới để chọn nhanh.',
+                reply_markup=draft_occupancy_number_keyboard(),
+            )
+            return
+        draft.occupancy = int(text)
+        self._awaiting_draft_occ.pop(chat_id, None)
+        self._refresh_draft(chat_id, target, draft, None)
 
     def _confirm_draft(
         self, chat_id: str, target: TelegramChatTarget, draft: LabelDraft, cb_id: str, message_id: int | None
@@ -400,6 +458,7 @@ class BotRouter:
         item = self._followups.pending.get(pred_id)
 
         if action == 'asknum':
+            self._awaiting_draft_occ.pop(chat_id, None)
             self._awaiting_number[chat_id] = (pred_id, message_id)
             q_line = f'\n❓ {item.question}\n' if item is not None else '\n'
             self._reply(

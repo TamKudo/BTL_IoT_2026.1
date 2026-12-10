@@ -140,6 +140,29 @@ def context_draft_keyboard(draft: LabelDraft) -> dict[str, Any]:
     }
 
 
+def draft_occupancy_keyboard() -> dict[str, Any]:
+    """Quick-pick buttons plus custom-number option for label draft occupancy."""
+    return {
+        'inline_keyboard': [
+            [{'text': str(n), 'callback_data': f'draft:occ:{n}'} for n in (0, 1, 2, 3, 4)],
+            [{'text': str(n), 'callback_data': f'draft:occ:{n}'} for n in (5, 6, 8, 10)],
+            [
+                {'text': '⌨️ Nhập số cụ thể', 'callback_data': 'draft:occ:asknum'},
+                {'text': '❓ Chưa rõ', 'callback_data': 'draft:occ:none'},
+            ],
+            [{'text': '⬅️ Quay lại', 'callback_data': 'draft:occ:back'}],
+        ]
+    }
+
+
+def draft_occupancy_number_keyboard() -> dict[str, Any]:
+    return {
+        'inline_keyboard': [
+            [{'text': '⬅️ Quay lại chọn nhanh', 'callback_data': 'draft:occ'}],
+        ]
+    }
+
+
 def session_actions_keyboard(label_id: str, revision: int) -> dict[str, Any]:
     return {
         'inline_keyboard': [
