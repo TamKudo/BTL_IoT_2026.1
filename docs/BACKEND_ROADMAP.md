@@ -58,9 +58,9 @@
   - Tạo `backend/bot/confirmations.py` (`FollowUpTracker`, phân loại 3 dạng câu hỏi số người / Có-Không / chọn nguồn, nút bấm gọn trong giới hạn 64 byte của Telegram) và nối `on_tick` vào `TelegramPoller`.
   - Hỗ trợ tự động đẩy `follow_up_question` mới tới đúng hộ/phòng, lệnh `/questions` xem câu hỏi chờ, nút khoảng (`1-3`, `4-6`, `7-10`, `>10`), nhập số nguyên cụ thể (`⌨️ Nhập số cụ thể`), `Idempotency-Key` và xử lý `409 CONFLICT` đa thành viên.
   - Kiểm thử đầy đủ trong `backend/tests/test_bot_confirmations.py`.
-- [ ] **Chặng 9C — Chờ Phúc hoàn thiện L3 để nối bản LLM review thật:**
+- [x] **Chặng 9C — Nối hoàn chỉnh R1 khuyến nghị tuần & L3 LLM review thật (`llm/reviewer.py`):**
   - [x] Đã nối hàm diễn đạt khuyến nghị báo cáo tuần R1 (`llm.weekly_recommender.recommend`) vào `backend/reports/weekly_calculator.py` (mặc định bật khi chạy CLI, hỗ trợ `--no-recommendations`).
-  - [ ] Xác minh `LLM_REVIEW_MODE=real` với hàm gọi nhà cung cấp LLM thật (`llm/reviewer.py` — L3) của Phúc.
+  - [x] Đã xác minh `LLM_REVIEW_MODE=real` tự động nối `llm.reviewer.review` (PR #18 L3 của Phúc), fallback `503` an toàn khi thiếu key/lỗi mạng/timeout (`backend/tests/test_llm_wiring.py`, `tests/test_llm_reviewer.py`).
 - [x] **Chặng 10A — Khung điều phối realtime Backend ↔ ML ↔ LLM (`backend/app/workers/ml_orchestrator.py`):**
   - Thêm cấu hình `ML_PIPELINE_MODE=off|rule|model` (`backend/app/core/config.py`, `.env.example`), `resolve_ml_pipeline()`, `ThanhMlPipelineAdapter` (khớp trực tiếp chữ ký `ml.detector.PM25Detector`, `ml.features.extract_features`, `ml.baseline.build_rule_prediction` của Thành, giữ buffer nền ≥ 30s trước `start_at`, bỏ `received_at` để hoạt động đồng nhất cả realtime lẫn replay) và `RealtimeMlOrchestrator` (hàng đợi nền không chặn ingest MQTT, gắn lifespan trong `create_app()`).
   - Tự động điều phối trọn vòng đời sự kiện theo Contract 2.3: `create_event` → dự đoán sớm `30s/60s/120s` + `patch_event(ongoing)` → `patch_event(closed)` + dự đoán `final` (`window_s=null`) → tự gọi `run_llm_review` khi `decision_status = 'uncertain'` (gộp ngữ cảnh nhân quả từ `user_confirmation_json` cùng sự kiện nếu có, giữ nguyên ML gốc khi timeout/503) để Telegram Bot tự đẩy `follow_up_question`.

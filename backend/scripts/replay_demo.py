@@ -1,6 +1,7 @@
 """Contract v1 MQTT replay & demo fallback tool (M3B / M5 / M6 — Chặng 11A).
 
 Usage:
+    python -m backend.scripts.replay_demo --scenario pilot_demo --speed 5
     python -m backend.scripts.replay_demo --scenario frying --speed 5
     python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
     python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --export-jsonl demo_backup.jsonl --dry-run
@@ -25,9 +26,11 @@ from backend.app.core.db import Database, format_utc, parse_utc
 from backend.app.core.pagination import validate_time_range
 from backend.app.schemas import MqttStatusPayload, TelemetryPayload
 from backend.app.services.nodes_readings import reading_from_row
+from backend.scripts.demo_scenarios import (
+    BUILTIN_SCENARIOS,
+    build_builtin_scenario,
+)
 
-BUILTIN_SCENARIOS = ('frying', 'occupied_room', 'spike')
-_DEFAULT_BASE_UTC = datetime(2026, 11, 26, 1, 0, 0, tzinfo=timezone.utc)
 _MAX_ID_LEN = 64
 
 
@@ -39,87 +42,6 @@ class ReplayEvent:
     payload: dict[str, Any]
     retain: bool
     delay_before_s: float = 0.0
-
-
-@dataclass(frozen=True)
-class _ScenarioSpec:
-    total_s: int
-    spike_start: int
-    spike_end: int
-    base_pm: tuple[float, float]
-    event_pm: tuple[float, float]
-    base_voc: int | None
-    event_voc: int | None
-    base_scd: tuple[float, float, float] | None
-    event_scd: tuple[float, float, float] | None
-
-
-_SCENARIO_SPECS: dict[str, _ScenarioSpec] = {
-    # 15s baseline -> 125s frying spike (30/60/120s + final) -> 15s recovery.
-    'frying': _ScenarioSpec(
-        155, 15, 140, (10.0, 15.0), (78.0, 95.0), 25000, 25380, (580.0, 25.4, 55.0), (650.0, 27.2, 56.0),
-    ),
-    # 15s baseline -> 55s moderate PM2.5 + CO2 rise (30s + final + occupancy question) -> 15s recovery.
-    'occupied_room': _ScenarioSpec(
-        85, 15, 70, (10.0, 14.0), (32.0, 38.0), 25000, 25040, (600.0, 25.5, 57.0), (820.0, 26.0, 58.0),
-    ),
-    # Fast 40s smoke scenario: SDS011 spike while SGP40 & SCD40 report unavailable (null).
-    'spike': _ScenarioSpec(
-        40, 12, 27, (8.0, 13.0), (75.0, 92.0), None, None, None, None,
-    ),
-}
-
-
-def build_builtin_scenario(
-    name: str,
-    *,
-    home_id: str = 'H01',
-    room_id: str = 'R01',
-    node_id: str = 'N01',
-    boot_id: str = 'B001',
-    base_utc: datetime = _DEFAULT_BASE_UTC,
-) -> list[dict[str, Any]]:
-    """Generate a deterministic 1 Hz Contract v1 telemetry scenario for demo & fallback."""
-    spec = _SCENARIO_SPECS.get(name)
-    if spec is None:
-        raise ValueError(f'Kịch bản không hợp lệ: {name!r} (chọn trong {BUILTIN_SCENARIOS})')
-
-    has_voc = spec.base_voc is not None and spec.event_voc is not None
-    has_scd = spec.base_scd is not None and spec.event_scd is not None
-    readings: list[dict[str, Any]] = []
-    for seq in range(spec.total_s):
-        ts = base_utc + timedelta(seconds=seq)
-        scd_sec = (seq // 5) * 5
-        in_event = spec.spike_start <= seq < spec.spike_end
-        scd_in_event = spec.spike_start <= scd_sec < spec.spike_end
-        pm25, pm10 = spec.event_pm if in_event else spec.base_pm
-        voc_raw = (spec.event_voc if in_event else spec.base_voc) if has_voc else None
-        scd = (spec.event_scd if scd_in_event else spec.base_scd) if has_scd else None
-        pkt = {
-            'schema_version': '1.0',
-            'home_id': home_id,
-            'room_id': room_id,
-            'node_id': node_id,
-            'boot_id': boot_id,
-            'seq': seq,
-            'uptime_ms': seq * 1000,
-            'timestamp': format_utc(ts),
-            'pm25': pm25,
-            'pm10': pm10,
-            'voc_raw': voc_raw,
-            'co2': scd[0] if scd is not None else None,
-            'temperature': scd[1] if scd is not None else None,
-            'humidity': scd[2] if scd is not None else None,
-            'scd40_sample_at': format_utc(base_utc + timedelta(seconds=scd_sec)) if has_scd else None,
-            'time_synced': True,
-            'sensor_flags': {
-                'sds011': 'ok',
-                'sgp40': 'ok' if has_voc else 'error',
-                'scd40': 'ok' if has_scd else 'error',
-            },
-        }
-        readings.append(TelemetryPayload.model_validate(pkt).model_dump(mode='json'))
-    return readings
 
 
 def _sanitize_telemetry_record(raw: Mapping[str, Any]) -> dict[str, Any] | None:

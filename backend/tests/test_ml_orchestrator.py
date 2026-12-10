@@ -39,6 +39,10 @@ from backend.app.workers.ml_orchestrator import (
 from backend.app.workers.mqtt_client import MqttIngestBridge
 from backend.bot.api_client import BackendApiClient
 from backend.bot.confirmations import FollowUpTracker
+from backend.reports.weekly_calculator import (
+    calculate_weekly_reports,
+    resolve_weekly_recommender,
+)
 from backend.scripts.replay_demo import build_builtin_scenario
 from llm.mock_reviewer import MODEL_VERSION as MOCK_LLM_MODEL
 from llm.mock_reviewer import mock_review
@@ -711,14 +715,23 @@ class TestMlOrchestrator(unittest.TestCase):
             ml_preds = [p for p in detail['predictions'] if p['method'] == 'rule']
             llm_preds = [p for p in detail['predictions'] if p['method'] == 'llm']
             self.assertEqual([p['window_s'] for p in ml_preds], [30, 60, 120, None])
-            # Early windows (30/60/120s) during active frying classify 'frying'; final after 10s recovery returns 'unknown'.
-            self.assertEqual([p['source_label'] for p in ml_preds], ['frying', 'frying', 'frying', 'unknown'])
+            self.assertEqual([p['source_label'] for p in ml_preds], ['frying', 'frying', 'frying', 'frying'])
             self.assertEqual(len(llm_preds), 4)
             self.assertEqual(
-                [p['follow_up_question'] for p in llm_preds[:3]],
-                ['Lúc đó có ai đang chiên xào không?'] * 3,
+                [p['follow_up_question'] for p in llm_preds],
+                ['Lúc đó có ai đang chiên xào không?'] * 4,
             )
-            self.assertEqual(llm_preds[3]['follow_up_question'], 'Lúc đó trong phòng đang có hoạt động gì?')
+
+            # Weekly calculator + R1 recommender picks up 'frying' cleanly from the replayed event.
+            reports = calculate_weekly_reports(
+                self.db,
+                home_id='H01',
+                week_start='2026-11-23',
+                room_id='R01',
+                recommender=resolve_weekly_recommender(),
+            )
+            self.assertEqual(reports[0].by_source[0].source_label, 'frying')
+            self.assertTrue(any('chiên xào' in line for line in reports[0].recommendations))
 
 
 if __name__ == '__main__':

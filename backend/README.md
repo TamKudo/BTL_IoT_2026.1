@@ -24,6 +24,8 @@ DB_PATH=indoor_v1.db
 MQTT_ENABLED=true
 MQTT_HOST=127.0.0.1
 MQTT_PORT=1883
+ML_PIPELINE_MODE=rule
+LLM_REVIEW_MODE=mock
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
 API_TOKENS_JSON={"dev-home-h01":{"role":"user","homes":["H01"]},"dev-bot":{"role":"bot","homes":["H01"]},"dev-service":{"role":"service","homes":["*"]}}
 BACKEND_API_BASE_URL=http://127.0.0.1:8000
@@ -38,18 +40,31 @@ BACKEND_BOT_TOKEN=dev-bot
 1. Tải bản cài đặt Windows (64-bit `.exe`) tại: `https://mosquitto.org/download/`
 2. Cài giữ nguyên cấu hình mặc định (thư mục cài đặt mặc định là `C:\Program Files\mosquitto\`, tự đăng ký **Windows Service** tên `Mosquitto Broker`).
 
-### Bước 2 — Khởi động hoặc kiểm tra Broker
-Mở một cửa sổ PowerShell và chạy:
+### Bước 2 — Khởi động Broker *(bắt buộc luôn bật khi chạy hệ thống)*
+> **Vai trò của Mosquitto Broker:** Mosquitto là **trạm trung chuyển bắt buộc** (không chỉ để xem log). ESP32 thật hoặc `replay_demo.py` gửi (**publish**) gói lên Broker → Broker chuyển xuống **Backend** (vốn đã đăng ký **subscribe** `iot/v1/+/+/telemetry` và `/status`). Cờ `-v` chỉ giúp in log ra màn hình để dễ theo dõi.
+
+Tại thư mục gốc repo, tạo file cấu hình `local\mosquitto-demo.conf` **1 lần** *(đã nằm trong `.gitignore`)*:
 
 ```powershell
-& "C:\Program Files\mosquitto\mosquitto.exe" -v
+New-Item -ItemType Directory -Force local | Out-Null
+@'
+listener 1883
+allow_anonymous true
+'@ | Set-Content local\mosquitto-demo.conf
 ```
 
-- Nếu thấy `Opening ipv4 listen socket on port 1883` → Broker đã bật (giữ cửa sổ này mở).
-- Nếu báo `Error: Only one usage of each socket address...` trên cổng `1883` → **Windows Service `Mosquitto Broker` đang chạy sẵn ngầm rồi**, bạn dùng luôn được mà không cần mở thêm cửa sổ này *(có thể kiểm tra/bật/tắt tại `Win + R` → `services.msc` → **Mosquitto Broker**)*.
+Mỗi lần chạy hệ thống, bật Broker trước bằng lệnh sau *(giữ cửa sổ này mở)*:
+
+```powershell
+& 'C:\Program Files\mosquitto\mosquitto.exe' -c .\local\mosquitto-demo.conf -v
+```
+
+- Đợi thấy dòng `Opening ipv4 listen socket on port 1883` → Broker đã bật (nhận được cả `127.0.0.1` lẫn ESP32 trong LAN).
+- Nếu báo `Error: Only one usage of each socket address...` (hoặc ESP32 nối LAN nhưng Backend không nhận được do trùng 2 Broker) → tắt Windows Service `Mosquitto Broker` bằng PowerShell quyền Administrator (`net stop mosquitto`) rồi chạy lại lệnh trên.
+- Nếu chỉ test nội bộ trên 1 máy (không dùng ESP32 qua Wi-Fi), có thể chạy gọn `& 'C:\Program Files\mosquitto\mosquitto.exe' -v`.
 
 ### Bước 3 — Đăng ký nghe topic để quan sát gói tin (tùy chọn để debug)
-Mở một cửa sổ PowerShell riêng để xem trực tiếp mọi gói tin v1 đi qua Broker:
+Chạy ở **một cửa sổ PowerShell riêng** *(chỉ chạy sau khi Bước 2 đã bật Broker)* để xem trực tiếp mọi gói tin v1 đi qua Broker:
 
 ```powershell
 & "C:\Program Files\mosquitto\mosquitto_sub.exe" -h 127.0.0.1 -t "iot/v1/#" -v
@@ -96,10 +111,12 @@ python -m backend.scripts.seed_fixtures --db indoor_v1.db
 
 Lệnh này tạo sẵn hộ `H01`/`H02`, các nút `N01`/`N03`/`N02`, mẫu `sensor_readings`, `label_sessions`, `detected_events` + `predictions` (ML + LLM) và `weekly_reports` để Thành và Phúc test ngay.
 
-### Bước 2 — Chạy FastAPI Backend (kèm MQTT Subscriber)
+### Bước 2 — Chạy FastAPI Backend (kèm MQTT Subscriber & ML Orchestrator)
+
+Tại thư mục gốc repo *(không dùng `--reload` khi bật MQTT `clean_session=False` để tránh tạo 2 kết nối trùng `MQTT_CLIENT_ID`)*:
 
 ```powershell
-uvicorn backend.app.api.main:create_app --factory --reload
+python -m uvicorn backend.app.api.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 - **Health check:** `http://127.0.0.1:8000/health` → `{"ok": true}`
@@ -114,7 +131,7 @@ uvicorn backend.app.api.main:create_app --factory --reload
 - **Bật LLM Review cục bộ (`LLM_REVIEW_MODE` trong `.env`):**
   - `off` *(mặc định)*: chưa gắn reviewer, `POST /internal/v1/llm/review` trả `503 SERVICE_UNAVAILABLE` và giữ nguyên ML gốc.
   - `mock`: tự động gắn `llm.mock_reviewer.mock_review` của Phúc vào `app.state.llm_reviewer` (timeout `LLM_TIMEOUT_S=10` giây, ẩn danh hóa trước khi gọi).
-  - `real`: tự động tải `llm.reviewer.review` khi Phúc hoàn thiện L3 (nếu chưa có module thì tự fallback về `503` an toàn, không làm sập server).
+  - `real`: tự động tải `llm.reviewer.review` (L3 — gọi OpenAI qua `OPENAI_API_KEY` trong `.env`; nếu thiếu key hoặc lỗi mạng thì tự fallback `503` an toàn và giữ nguyên kết quả ML).
 
 ### Bước 3 — Bắn thử gói MQTT v1 qua Mosquitto thật *(ESP32 giả lập)*
 Mở terminal mới tại thư mục gốc repo:
@@ -132,21 +149,37 @@ python -m backend.scripts.mqtt_publish_fixtures --send-lwt
 ```
 
 ### Bước 4 — Phát lại kịch bản demo & dự phòng bảo vệ (`replay_demo.py`, M3B/M5/M6)
-Khi cần chạy chuỗi dài kích hoạt đủ mốc `30s/60s/120s/final` hoặc làm phương án dự phòng lúc mất kết nối ESP32:
+Cần bật sẵn **Mosquitto (Mục 2)** và **Backend (Bước 2)** *(đặt `ML_PIPELINE_MODE=rule` và `LLM_REVIEW_MODE=mock` hoặc `real` kèm `OPENAI_API_KEY` trong `.env`)* trước khi phát lại:
 
 ```powershell
-# Phát lại kịch bản chiên xào (155s) tua nhanh 5x (~31 giây) vào Mosquitto thật:
-python -m backend.scripts.replay_demo --scenario frying --speed 5
+# Kịch bản tổng hợp 3 sự kiện từ nền pilot thật (occupied_room -> frying -> unknown mơ hồ gọi LLM, 250s; 5x ≈ 50s):
+python -m backend.scripts.replay_demo --scenario pilot_demo --speed 5 --send-lwt
 
-# Phát lại kịch bản đông người / bí phòng (85s) tua nhanh 5x (kích hoạt câu hỏi Telegram):
-python -m backend.scripts.replay_demo --scenario occupied_room --speed 5
+# Kiểm tra các sự kiện ML & kết quả LLM review sau khi phát lại xong:
+curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v1/events?home_id=H01&limit=5"
+# Xem chi tiết 1 sự kiện cụ thể (gồm đầy đủ dự đoán ML gốc và bản ghi LLM review):
+curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v1/events/<event_id>"
 
-# Phát lại từ bản export thật (readings.jsonl) hoặc trực tiếp từ SQLite DB đã thu:
+# Các kịch bản có sẵn khác (frying 155s ≈ 31s ở 5x; occupied_room 85s ≈ 17s ở 5x):
+python -m backend.scripts.replay_demo --scenario frying --speed 5 --send-lwt
+python -m backend.scripts.replay_demo --scenario occupied_room --speed 5 --send-lwt
+
+# Phát lại từ bản export thật (readings.jsonl) hoặc cắt 1 đoạn trực tiếp từ SQLite DB đã thu:
 python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
-python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --speed 2
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --from 2026-12-09T16:03:00Z --to 2026-12-09T16:07:30Z --speed 5
 
-# Xuất bản ghi replay ẩn danh đã kiểm tra để dự phòng M6 (chưa cần kết nối Broker):
-python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --keep-timestamps --export-jsonl demo_backup.jsonl --dry-run
+# Xuất bản ghi replay ẩn danh đã kiểm tra để dự phòng M6 (không cần bật Broker):
+python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --keep-timestamps --export-jsonl local/demo_backup.jsonl --dry-run
+```
+
+> **Lưu ý khi test replay từ DB thu thật:** Nếu Backend đang dùng chung `DB_PATH=indoor_v1.db`, các gói replay sẽ được ghi nối thêm vào `indoor_v1.db`. Để giữ sạch DB thu thật, đặt tạm `DB_PATH=local/replay_test.db` trong `.env` (nạp node bằng `python -m backend.scripts.seed_fixtures --db local/replay_test.db`), trong khi lệnh replay vẫn đọc nguồn từ `--from-db indoor_v1.db`.
+
+### Bước 5 — Tính báo cáo phơi nhiễm tuần kèm khuyến nghị R1 (`weekly_calculator.py`, F7)
+```powershell
+# Tính báo cáo tuần (bắt đầu từ ngày Thứ Hai địa phương) và tự sinh khuyến nghị từ llm/weekly_recommender.py:
+python -m backend.reports.weekly_calculator --home H01 --week-start 2026-12-07
+# Nếu đang test trên DB tách riêng local/replay_test.db:
+python -m backend.reports.weekly_calculator --db local/replay_test.db --home H01 --week-start 2026-12-07
 ```
 
 ---

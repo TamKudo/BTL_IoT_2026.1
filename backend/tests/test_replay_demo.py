@@ -16,7 +16,15 @@ from backend.app.api.main import create_app
 from backend.app.core.config import Settings, TokenInfo
 from backend.app.core.db import Database, format_utc, parse_utc
 from backend.app.services.ingest import ingest_telemetry, register_home, register_node
+from backend.app.workers.ml_orchestrator import (
+    RealtimeMlOrchestrator,
+    resolve_ml_pipeline,
+)
 from backend.app.workers.mqtt_client import MqttIngestBridge
+from backend.reports.weekly_calculator import (
+    calculate_weekly_reports,
+    resolve_weekly_recommender,
+)
 from backend.scripts.export_dataset import export_dataset
 from backend.scripts.replay_demo import (
     BUILTIN_SCENARIOS,
@@ -28,6 +36,7 @@ from backend.scripts.replay_demo import (
     prepare_replay_stream,
     publish_replay,
 )
+from llm.mock_reviewer import mock_review
 from ml.replay import replay_readings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -104,7 +113,7 @@ class TestReplayDemo(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_builtin_scenarios_match_v1_schema_and_reject_unknown(self) -> None:
-        expected_counts = {'frying': 155, 'occupied_room': 85, 'spike': 40}
+        expected_counts = {'frying': 155, 'occupied_room': 85, 'spike': 40, 'pilot_demo': 250}
         for name in BUILTIN_SCENARIOS:
             readings = build_builtin_scenario(name)
             self.assertEqual(len(readings), expected_counts[name])
@@ -326,6 +335,86 @@ class TestReplayDemo(unittest.TestCase):
             )
             st_offline = client.get('/api/v1/nodes/N01/status', headers=hdr).json()
             self.assertFalse(st_offline['online'])
+
+    def test_pilot_demo_triggers_three_events_real_ml_llm_review_and_weekly_report(self) -> None:
+        real_pipeline = resolve_ml_pipeline('rule')
+        self.assertIsNotNone(real_pipeline)
+        assert real_pipeline is not None
+
+        llm_calls: list[dict[str, Any]] = []
+
+        def tracked_reviewer(payload: dict[str, Any]) -> dict[str, Any]:
+            llm_calls.append(payload)
+            return mock_review(payload)
+
+        orch = RealtimeMlOrchestrator(
+            self.db,
+            self.settings,
+            pipeline=real_pipeline,
+            llm_reviewer=tracked_reviewer,
+        )
+        bridge = MqttIngestBridge(self.db, self.settings, on_reading=orch.process_reading)
+        now = datetime(2026, 12, 10, 1, 0, 0, tzinfo=UTC)
+        events = prepare_replay_stream(
+            build_builtin_scenario('pilot_demo'),
+            speed=5.0,
+            shift_timestamps=True,
+            now_utc=now,
+            send_lwt=False,
+        )
+        wall = now
+        for ev in events:
+            wall += timedelta(seconds=ev.delay_before_s)
+            res = bridge.handle_message(
+                ev.topic,
+                json.dumps(ev.payload),
+                retained=ev.retain,
+                received_at=format_utc(wall),
+            )
+            self.assertEqual(res.status, 'inserted', f'Rejected {ev.topic}: {res.reason}')
+
+        app = create_app(self.settings, self.db, llm_reviewer=tracked_reviewer)
+        hdr = {'Authorization': 'Bearer tok-u'}
+        with TestClient(app) as client:
+            listed = client.get('/api/v1/events?home_id=H01&limit=10', headers=hdr).json()['items']
+            self.assertEqual(len(listed), 3)
+            # Chronological order (API returns newest first).
+            ordered = list(reversed(listed))
+            ml_final_labels: list[str] = []
+            llm_questions: list[str | None] = []
+            for summary in ordered:
+                detail = client.get(f"/api/v1/events/{summary['event_id']}", headers=hdr).json()
+                _assert_def(detail, 'event')
+                self.assertEqual(detail['status'], 'closed')
+                ml_preds = [p for p in detail['predictions'] if p['method'] == 'rule']
+                llm_preds = [p for p in detail['predictions'] if p['method'] == 'llm']
+                self.assertGreaterEqual(len(ml_preds), 2)
+                self.assertEqual(len(llm_preds), len(ml_preds))
+                ml_final_labels.append(ml_preds[-1]['source_label'])
+                llm_questions.append(llm_preds[-1]['follow_up_question'])
+
+            self.assertEqual(ml_final_labels, ['occupied_room', 'frying', 'unknown'])
+            self.assertEqual(
+                llm_questions,
+                [
+                    'Lúc đó có bao nhiêu người trong phòng?',
+                    'Lúc đó có ai đang chiên xào không?',
+                    'Lúc đó trong phòng đang có hoạt động gì?',
+                ],
+            )
+            self.assertEqual(len(llm_calls), 8)
+
+            # Weekly report + R1 recommender covers all 3 detected source labels!
+            reports = calculate_weekly_reports(
+                self.db,
+                home_id='H01',
+                week_start='2026-12-07',
+                room_id='R01',
+                recommender=resolve_weekly_recommender(),
+            )
+            by_label = {item.source_label: item for item in reports[0].by_source}
+            self.assertEqual(set(by_label), {'occupied_room', 'frying', 'unknown'})
+            self.assertTrue(len(reports[0].recommendations) >= 2)
 
 
 if __name__ == '__main__':

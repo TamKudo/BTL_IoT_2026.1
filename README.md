@@ -23,18 +23,21 @@ Trên máy demo có thể dùng `local\backend-venv\Scripts\python.exe` thay cho
 
 Mỗi khối sau dùng một terminal PowerShell riêng, tại thư mục gốc.
 
-**1. Broker MQTT trên IP LAN.** Dùng `ipconfig` để xem IP hiện tại và thay vào lệnh listener. Mosquitto mặc định chỉ nghe localhost; ESP32 cần listener LAN. Ví dụ sau chỉ dùng trong mạng thử nghiệm tin cậy:
+**1. Broker MQTT (nghe cả `127.0.0.1` lẫn IP LAN).** Tạo file cấu hình `local\mosquitto-demo.conf` một lần rồi bật Broker *(giữ cửa sổ này mở)*; ví dụ sau chỉ dùng trong mạng thử nghiệm tin cậy:
 
 ```powershell
+# Chạy 1 lần nếu chưa có local\mosquitto-demo.conf:
 New-Item -ItemType Directory -Force local | Out-Null
-@"
-listener 1883 192.168.1.92
+@'
+listener 1883
 allow_anonymous true
-"@ | Set-Content local\mosquitto-demo.conf
-& .\local\mosquitto\mosquitto.exe -c .\local\mosquitto-demo.conf -v
+'@ | Set-Content local\mosquitto-demo.conf
+
+# Lệnh bật Broker mỗi lần chạy hệ thống (tại thư mục gốc repo):
+& 'C:\Program Files\mosquitto\mosquitto.exe' -c .\local\mosquitto-demo.conf -v
 ```
 
-Nếu Mosquitto không nằm trong `local\mosquitto`, dùng đường dẫn cài trên máy, ví dụ `C:\Program Files\mosquitto\mosquitto.exe`. Đảm bảo ESP32 và laptop cùng LAN, cổng TCP 1883 được phép qua firewall và `MQTT_HOST` trong hai cấu hình đều là IP LAN.
+Nếu dùng bản Mosquitto di động trong `local\mosquitto`, thay bằng `& .\local\mosquitto\mosquitto.exe -c .\local\mosquitto-demo.conf -v`. Nếu báo trùng cổng `1883` với Windows Service, tắt service bằng `net stop mosquitto` (PowerShell Admin) trước khi chạy lại. Khi nối ESP32, đảm bảo ESP32 và laptop cùng LAN, mở TCP 1883 trên Windows Firewall và đặt `MQTT_HOST` trong `firmware/src/config.h` bằng IP LAN (`ipconfig`).
 
 **2. Backend nhận MQTT và lưu SQLite:**
 
