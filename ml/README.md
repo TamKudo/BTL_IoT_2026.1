@@ -136,10 +136,10 @@ Khi nối Backend, lấy `event_id` từ response của `POST /internal/v1/event
 Chạy tại thư mục gốc bằng môi trường backend hiện có (tái sử dụng Pydantic models của backend):
 
 ```powershell
-python -m ml.dataset --input exports/synthetic-h01-v0.1 --out local/ml06/synthetic-h01-v0.2 --kind synthetic --test-groups 2
+python -m ml.dataset --input exports/synthetic-h01-v0.3 --out local/ml06/synthetic-h01-v0.3 --kind synthetic --test-groups 2
 ```
 
-Thư mục đầu vào chứa `readings.jsonl`, `labels.json`, `manifest.json` do Thuỷ export. CLI lấy `dataset_version` từ manifest; thư mục hiện mang tên `v0.1` nhưng nội dung đã là `synthetic-h01-v0.2`. `--kind` ghi rõ nguồn `synthetic` hoặc `real`. Môi trường Windows cần hỗ trợ timezone `Asia/Ho_Chi_Minh` (đã có `tzdata` trong requirements backend).
+Thư mục đầu vào chứa `readings.jsonl`, `labels.json`, `manifest.json` do Thuỷ export. CLI lấy `dataset_version` từ manifest. Bản hiện hành là `synthetic-h01-v0.3`, thay thế v0.2 cho các lệnh và kết quả ML-06/ML-07 bên dưới. `--kind` ghi rõ nguồn `synthetic` hoặc `real`. Môi trường Windows cần hỗ trợ timezone `Asia/Ho_Chi_Minh` (đã có `tzdata` trong requirements backend).
 
 Hai file đầu ra nằm trong `local/`:
 
@@ -154,6 +154,69 @@ Có nhiều hộ thì giữ nguyên mỗi hộ trong một tập; `--test-groups
 
 Tại mỗi mốc đánh giá, `not_detected` nghĩa là chưa quan sát được phát hiện, `event_closed` nghĩa là event đã kết thúc; cả hai giữ `features=null` và còn nguyên dòng trong dataset. `available` nghĩa là có snapshot; các cột cảm biến thiếu trong snapshot vẫn có thể là `null`.
 
-Với gói `synthetic-h01-v0.2` hiện tại, mặc định trên khóa 02–05/12/2026 vào train và 06–07/12/2026 vào test: 28/14 event, mỗi lớp 4/2 event, tổng 168 dòng theo các cửa sổ. Đây là dataset synthetic một hộ để phát triển ML-07/ML-08. Phần nghiệm thu ML-06 trên dữ liệu thu thật còn cần export readings/nhãn thật của nhóm.
+Với gói `synthetic-h01-v0.3` hiện tại (73.698 readings, 144 phiên nhãn), mặc định khóa 02–05/12/2026 vào train và 06–07/12/2026 vào test: 62/34 event, tổng 384 dòng theo các cửa sổ. Số event theo lớp không cân bằng; 30 phiên nhãn nguồn chính chưa ghép được event và chưa tham gia huấn luyện. Đây là dataset synthetic một hộ để phát triển ML-07/ML-08. Phần nghiệm thu ML-06 trên dữ liệu thu thật còn cần export readings/nhãn thật của nhóm. Xem [biên bản ML-07](ML07_RESULTS.md) để biết phân bố lớp và giới hạn đánh giá.
 
 Chạy lại lệnh với cùng dữ liệu/code cho kết quả giống nhau. Khi đổi dữ liệu, code hoặc split, chọn thư mục đầu ra mới để giữ bản đã khóa cho việc so sánh. Dùng `python -m unittest discover -s tests -p test_ml_dataset.py -v` để chạy test riêng ML-06.
+
+## ML-07 · Random Forest và so sánh baseline
+
+Môi trường chạy cần các dependency backend, `jsonschema` cho tests và các gói
+trong [requirements.txt](requirements.txt). Máy hiện tại đã có các gói ML trong
+`python` mặc định; `.venv/Scripts/python.exe` hiện chưa có scikit-learn/NumPy.
+Không có thư viện nào được cài thêm trong chặng này.
+
+```powershell
+python -m ml.train --input local/ml06/synthetic-h01-v0.3 --out local/ml07/synthetic-h01-v0.3-rf-final-v1
+```
+
+[train.py](train.py) dùng **một snapshot cuối tại `end_at` cho mỗi event**,
+giữ nguyên train/test của ML-06. Baseline `rule-v2` và RF `rf-final-v1` nhận cùng
+snapshot của cùng event test. Không dùng nhãn, ID hộ/phòng/node, timestamp hay
+split làm đầu vào mô hình. Đây là phân loại event đã phát hiện và ghép nhãn hợp lệ;
+đánh giá sớm, báo giả và bỏ sót thuộc ML-08.
+
+RF gồm 200 cây, `min_samples_leaf=2`, `max_features='sqrt'`,
+`class_weight='balanced'`, `random_state=42`, `n_jobs=1`; không tuning trên test.
+Pipeline dùng thứ tự 11 khóa `features_v1` lấy từ model schema chung. Cột hoàn toàn
+thiếu ở train bị bỏ khỏi estimator và được ghi trong báo cáo; các cột còn lại được
+điền bằng trung vị train và bổ sung chỉ báo thiếu. Snapshot/dữ liệu gốc vẫn giữ
+`null`; không điền 0 vào dữ liệu cảm biến. Pipeline tiền xử lý được lưu cùng RF.
+
+Thư mục đầu ra chứa:
+
+- `model.joblib`: pipeline đã fit, thứ tự đặc trưng, phiên bản và hash dataset/code.
+- `report.json`: macro-F1 trên đủ 7 lớp, precision/recall/F1 từng lớp, ma trận
+  7 hàng × 8 cột (thêm cột prediction `unknown`), tỷ lệ unknown, split, tham số,
+  phiên bản thư viện và SHA-256 artifact.
+- `test_predictions.jsonl`: nhãn thật để đối chiếu và hai body prediction
+  `rule`/`rf` cho từng event, đúng schema `predictionCreate`.
+
+Hash/count samples, hash code ML-06, khóa event/label và split được kiểm tra trước
+huấn luyện. Mỗi event phải có đúng một snapshot cuối. Lệnh có thể chạy lại với cùng
+đầu vào; từ chối ghi đè kết quả khác. Nếu đổi dữ liệu/code/môi trường, chọn thư mục
+kết quả mới. Không nạp file joblib từ nguồn không tin cậy.
+
+Ví dụ suy luận độc lập với model vừa tạo:
+
+```python
+import joblib
+from ml.train import predict_snapshot
+
+model = joblib.load('local/ml07/synthetic-h01-v0.3-rf-final-v1/model.joblib')
+source_label = predict_snapshot(model, final_snapshot)
+```
+
+`final_snapshot` phải được tính bằng ML-04 ở cuối event và đúng revision code
+đặc trưng đã ghi trong report. Mô hình này chưa được đánh giá cho snapshot sớm.
+Hàm trả `unknown` nếu toàn bộ cột RF sử dụng đều thiếu. Các prediction RF xuất ra
+giữ `confidence=null`, `decision_status='uncertain'` vì chưa hiệu chỉnh xác suất.
+Việc thay classifier trong backend được thực hiện riêng ở ML-09.
+
+Kết quả hiện hành trên `synthetic-h01-v0.3`, dữ liệu **synthetic một hộ**:
+baseline macro-F1 **0,5000**, RF **0,6613**, với 62 event train và cùng 34 event test. Xem
+[biên bản kết quả ML-07](ML07_RESULTS.md) để đọc ma trận nhầm lẫn và giới hạn.
+Các số này không chứng minh độ chính xác trên dữ liệu thu thật hoặc hộ khác.
+
+```powershell
+python -m unittest discover -s tests -p test_ml_train.py -v
+```
