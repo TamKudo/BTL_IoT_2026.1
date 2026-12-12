@@ -208,9 +208,10 @@ def _fake_extract_features(
     latest_voc: float | None = None
     pm25_vals: list[float] = []
     for r in readings:
-        if r.get('received_at') is not None:
-            raise AssertionError('Orchestrator must strip received_at before calling ml.features.extract_features')
         r_ts = parse_utc(r['timestamp'])
+        available_at = max(r_ts, parse_utc(r.get('received_at') or r['timestamp']))
+        if available_at > cutoff_dt:
+            continue
         if r_ts > cutoff_dt or start_dt - r_ts > timedelta(seconds=30):
             continue
         if r_ts < start_dt and r.get('voc_raw') is not None:
@@ -312,8 +313,8 @@ class TestMlOrchestrator(unittest.TestCase):
         self.assertIsNone(resolve_ml_pipeline('off'))
         # Thành's ML-03..ML-05 modules are now merged on main -> 'rule' resolves cleanly to ThanhMlPipelineAdapter.
         self.assertIsInstance(resolve_ml_pipeline('rule'), ThanhMlPipelineAdapter)
-        # Before ml.pipeline is added for RF/XGB, 'model' degrades safely to None.
-        self.assertIsNone(resolve_ml_pipeline('model'))
+        with patch('backend.app.workers.ml_orchestrator.importlib.import_module', side_effect=ModuleNotFoundError):
+            self.assertIsNone(resolve_ml_pipeline('model'))
         with self.assertRaises(ValueError):
             resolve_ml_pipeline('invalid')
 
@@ -353,11 +354,11 @@ class TestMlOrchestrator(unittest.TestCase):
             nonlocal seq
             payload = _make_telemetry(seq, offset_s, pm25=pm25, voc_raw=voc_raw)
             seq += 1
-            # Deliberately use a much later wall-clock received_at (replay scenario) to verify received_at stripping.
+            # Replay tests explicitly simulate arrival on the same logical clock.
             res = bridge.handle_message(
                 'iot/v1/H01/N01/telemetry',
                 json.dumps(payload),
-                received_at='2026-12-04T14:30:00.000Z',
+                received_at=payload['timestamp'],
             )
             self.assertEqual(res.status, 'inserted')
 
@@ -750,7 +751,7 @@ class TestMlOrchestrator(unittest.TestCase):
             res = bridge.handle_message(
                 'iot/v1/H01/N01/telemetry',
                 json.dumps(pkt),
-                received_at='2026-12-07T04:00:00.000Z',
+                received_at=pkt['timestamp'],
             )
             self.assertEqual(res.status, 'inserted')
 
@@ -782,6 +783,35 @@ class TestMlOrchestrator(unittest.TestCase):
             )
             self.assertEqual(reports[0].by_source[0].source_label, 'frying')
             self.assertTrue(any('chiên xào' in line for line in reports[0].recommendations))
+
+    def test_received_after_as_of_is_excluded_from_real_snapshot(self) -> None:
+        from ml.features import extract_features
+
+        pipeline = resolve_ml_pipeline('rule')
+        orch = RealtimeMlOrchestrator(self.db, self.settings, pipeline=pipeline)
+        readings = []
+        for second in range(73):
+            packet = _make_telemetry(second, second, pm25=5 if second < 40 else 999 if second == 72 else 80)
+            packet['received_at'] = _ts(second if second < 72 else 75)
+            readings.append(packet)
+            orch.process_reading(ReadingOut.model_validate(packet))
+        event = pipeline._active['N01'].event
+        with self.db.read() as conn:
+            row = conn.execute('SELECT features_json FROM predictions WHERE window_s=30').fetchone()
+        saved = json.loads(row['features_json'])
+        self.assertEqual(saved['values']['pm25_peak'], 80)
+        self.assertEqual(saved, extract_features(event, readings, as_of=_ts(72)))
+
+    def test_never_backfills_prediction_before_detection_was_available(self) -> None:
+        pipeline = resolve_ml_pipeline('rule')
+        orch = RealtimeMlOrchestrator(self.db, self.settings, pipeline=pipeline)
+        for second in range(80):
+            packet = _make_telemetry(second, second, pm25=5 if second < 40 else 80)
+            packet['received_at'] = _ts(second if second < 40 else second + 100)
+            orch.process_reading(ReadingOut.model_validate(packet))
+        with self.db.read() as conn:
+            count = conn.execute('SELECT COUNT(*) FROM predictions').fetchone()[0]
+        self.assertEqual(count, 0)
 
 
 if __name__ == '__main__':

@@ -111,6 +111,7 @@ class _ActiveNodeEvent:
     event: Any
     start_at: datetime
     detected_at: datetime
+    available_at: datetime
     emitted_windows: set[int] = field(default_factory=set)
 
 
@@ -179,7 +180,9 @@ class ThanhMlPipelineAdapter:
         if evt is not None and getattr(evt, 'end_at', None) is None:
             start_dt = parse_utc(evt.start_at)
             detected_dt = parse_utc(evt.detected_at)
-            self._active[node_id] = _ActiveNodeEvent(event=evt, start_at=start_dt, detected_at=detected_dt)
+            available_at = max(ts, parse_utc(reading.get('received_at') or raw_ts))
+            self._active[node_id] = _ActiveNodeEvent(
+                event=evt, start_at=start_dt, detected_at=detected_dt, available_at=available_at)
             self._prune_active(node_id, start_dt)
             return MlStepResult(
                 opened=MlEventOpen(
@@ -206,6 +209,8 @@ class ThanhMlPipelineAdapter:
                 milestone_dt = detected_dt + timedelta(seconds=window_s)
                 if milestone_dt >= end_dt:
                     break
+                if active is not None and milestone_dt < active.available_at:
+                    continue
                 as_of = format_utc(milestone_dt)
                 snap = self._extract_features(evt, buf_readings, as_of=as_of)
                 preds.append(_normalize_prediction_result(self._predict(evt, snap, window_s=window_s)))
@@ -241,6 +246,9 @@ class ThanhMlPipelineAdapter:
             if window_s in active.emitted_windows:
                 continue
             milestone_dt = active.detected_at + timedelta(seconds=window_s)
+            if milestone_dt < active.available_at:
+                active.emitted_windows.add(window_s)
+                continue
             if ts < milestone_dt:
                 break
             as_of = format_utc(milestone_dt)
@@ -257,7 +265,7 @@ class ThanhMlPipelineAdapter:
         return None
 
 
-def resolve_ml_pipeline(mode: str) -> MlPipeline | None:
+def resolve_ml_pipeline(mode: str, *, model_path: str | None = None) -> MlPipeline | None:
     """Resolve the configured realtime ML pipeline ('off' | 'rule' | 'model').
 
     Returns None when disabled or when Thành's ml/ modules are not yet merged onto main,
@@ -291,7 +299,7 @@ def resolve_ml_pipeline(mode: str) -> MlPipeline | None:
         if not callable(factory):
             logger.warning('Module ml.pipeline thiếu hàm create_pipeline() hợp lệ; tạm tắt điều phối ML')
             return None
-        pipeline = factory()
+        pipeline = factory(model_path=model_path) if model_path is not None else factory()
         if not hasattr(pipeline, 'process_reading') or not callable(pipeline.process_reading):
             logger.warning('ml.pipeline.create_pipeline() không trả về đối tượng có process_reading()')
             return None
@@ -433,7 +441,7 @@ class RealtimeMlOrchestrator:
         """Process one validated ReadingOut synchronously (causal telemetry order)."""
         if reading.timestamp is None or reading.time_synced is not True:
             return
-        telemetry = reading.model_dump(mode='json', exclude={'received_at'})
+        telemetry = reading.model_dump(mode='json')
         with self._process_lock:
             try:
                 step = self._pipeline.process_reading(telemetry)

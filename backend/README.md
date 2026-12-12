@@ -13,7 +13,7 @@
 Yêu cầu **Python 3.11+** (đã kiểm thử trên Python 3.12.10, Windows PowerShell). Mở terminal tại **thư mục gốc repo**:
 
 ```powershell
-python -m pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements.txt -r ml/requirements.txt
 Copy-Item .env.example .env
 ```
 
@@ -24,7 +24,8 @@ DB_PATH=indoor_v1.db
 MQTT_ENABLED=true
 MQTT_HOST=127.0.0.1
 MQTT_PORT=1883
-ML_PIPELINE_MODE=rule
+ML_PIPELINE_MODE=model
+ML_MODEL_PATH=local/ml09/synthetic-h01-v0.3-rf-realtime-v1
 LLM_REVIEW_MODE=mock
 CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
 API_TOKENS_JSON={"dev-home-h01":{"role":"user","homes":["H01"]},"dev-bot":{"role":"bot","homes":["H01"]},"dev-service":{"role":"service","homes":["*"]}}
@@ -112,6 +113,18 @@ python -m backend.scripts.seed_fixtures --db indoor_v1.db
 Lệnh này tạo sẵn hộ `H01`/`H02`, các nút `N01`/`N03`/`N02`, mẫu `sensor_readings`, `label_sessions`, `detected_events` + `predictions` (ML + LLM) và `weekly_reports` để Thành và Phúc test ngay.
 
 ### Bước 2 — Chạy FastAPI Backend (kèm MQTT Subscriber & ML Orchestrator)
+
+Khi dùng `ML_PIPELINE_MODE=model`, chuẩn bị artifact RF realtime một lần từ
+export v0.3 và dataset ML-06 đã khóa:
+
+```powershell
+python -m ml.runtime_model --input local/ml06/synthetic-h01-v0.3 --export exports/synthetic-h01-v0.3 --out local/ml09/synthetic-h01-v0.3-rf-realtime-v1
+```
+
+Artifact này có pipeline riêng cho `detected_at + 30/60/120s` và kết quả cuối.
+Backend kiểm tra hash, revision đặc trưng và dependency trước khi nạp; artifact
+không hợp lệ sẽ báo lỗi khởi động. Nếu chưa có artifact, dùng
+`ML_PIPELINE_MODE=rule` cho baseline. Xem [bàn giao ML09](../ml/ML09_RESULTS.md).
 
 Tại thư mục gốc repo *(không dùng `--reload` khi bật MQTT `clean_session=False` để tránh tạo 2 kết nối trùng `MQTT_CLIENT_ID`)*:
 
@@ -279,7 +292,34 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
 
 ---
 
-## 6. Chạy kiểm thử tự động
+## 6. Sinh dataset giả lập v0.3 cho ML
+
+[`build_synthetic_pilot_dataset.py`](scripts/build_synthetic_pilot_dataset.py) dùng
+script v3 của nhóm để sinh **dữ liệu mô phỏng hoàn toàn**, thay bộ sinh dựa trên
+baseline pilot trước đây. Các khoảng tín hiệu là giả định; không phải số đo cảm
+biến thật. Script giữ seed `20261213`, 6 ngày (02–07/12/2026), 3 phiên/ngày,
+7 lớp nguồn và nền, có nguồn yếu/mạnh, phân bố tín hiệu chồng lấn và sensor dropout.
+
+Chạy tại gốc repo, chọn thư mục đầu ra mới:
+
+```powershell
+python -m backend.scripts.build_synthetic_pilot_dataset --out local/synthetic-h01-v0.3-rebuilt
+# Hoặc truyền đường dẫn theo cách của script gốc:
+python -m backend.scripts.build_synthetic_pilot_dataset local/synthetic-h01-v0.3-copy
+```
+
+Mỗi lần sinh đủ **73.698 readings và 144 nhãn** vào `readings.jsonl`,
+`labels.json`, `manifest.json`; hash SHA-256 được tính từ đúng byte ghi ra file.
+Khi SCD40 khác `ok`, `co2`, `temperature`, `humidity` và `scd40_sample_at` đều
+là Python `None`, được ghi thành JSON `null`. Dòng timestamp dùng
+`scd[4] if fresh else None`, tránh lỗi 527 reading `stale` giữ timestamp cũ.
+
+Script xác thực model v1 trước khi ghi và từ chối ghi đè nếu đã có file dataset
+trong thư mục đích. Không cần DB pilot hoặc sklearn để sinh dữ liệu. Các tùy chọn
+cũ `--source-db`, `--work-db`, `--version`, `--days`, `--seed` không còn áp dụng;
+cấu hình v0.3 được giữ cố định theo script nhóm cung cấp.
+
+## 7. Chạy kiểm thử tự động
 
 ```powershell
 python -m unittest discover -s backend/tests -v

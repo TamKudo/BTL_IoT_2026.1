@@ -357,7 +357,7 @@ class TestReplayDemo(unittest.TestCase):
         now = datetime(2026, 12, 10, 1, 0, 0, tzinfo=UTC)
         events = prepare_replay_stream(
             build_builtin_scenario('pilot_demo'),
-            speed=5.0,
+            speed=1.0,
             shift_timestamps=True,
             now_utc=now,
             send_lwt=False,

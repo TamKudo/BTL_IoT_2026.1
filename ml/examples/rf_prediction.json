@@ -1,0 +1,27 @@
+{
+  "as_of": "2026-12-12T16:32:18.097Z",
+  "confidence": null,
+  "decision_status": "uncertain",
+  "feature_version": "features_v1",
+  "features": {
+    "as_of": "2026-12-12T16:32:18.097Z",
+    "values": {
+      "co2_delta": 70.0,
+      "duration_s": 32.0,
+      "humidity_delta": 1.0,
+      "pm10_peak": 95.0,
+      "pm25_delta": 68.0,
+      "pm25_peak": 78.0,
+      "pm25_pm10_ratio": 0.8210526315789474,
+      "pm25_slope": 0.0,
+      "temperature_delta": 1.8000000000000007,
+      "valid_sample_ratio": 0.9696969696969697,
+      "voc_raw_delta": -380.0
+    }
+  },
+  "method": "rf",
+  "model_version": "rf-realtime-v1",
+  "review_of_prediction_id": null,
+  "source_label": "frying",
+  "window_s": 30
+}
