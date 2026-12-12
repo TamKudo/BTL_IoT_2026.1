@@ -130,3 +130,30 @@ Baseline cần có đỉnh PM2.5 và tỷ lệ mẫu PM2.5 hợp lệ từ 0,8. 
 Thiếu tín hiệu bắt buộc, thiếu độ phủ, hoặc có nhiều luật cùng khớp thì trả `unknown`. Các ca thắp hương, hương muỗi và bụi từ ngoài trời cần thêm bằng chứng để phân biệt với các ứng viên khác. Các nhãn gợi ý từ `rule-v2` dùng để thử luồng dự đoán và review.
 
 Khi nối Backend, lấy `event_id` từ response của `POST /internal/v1/events` và truyền qua path của PATCH event và POST prediction. Caller cấp `Idempotency-Key` riêng cho từng thao tác POST và dùng lại khóa khi retry. Lệnh replay xuất body offline cho các sự kiện đã đóng.
+
+## ML-06 · Dựng dataset và khóa train/test
+
+Chạy tại thư mục gốc bằng môi trường backend hiện có (tái sử dụng Pydantic models của backend):
+
+```powershell
+python -m ml.dataset --input exports/synthetic-h01-v0.1 --out local/ml06/synthetic-h01-v0.2 --kind synthetic --test-groups 2
+```
+
+Thư mục đầu vào chứa `readings.jsonl`, `labels.json`, `manifest.json` do Thuỷ export. CLI lấy `dataset_version` từ manifest; thư mục hiện mang tên `v0.1` nhưng nội dung đã là `synthetic-h01-v0.2`. `--kind` ghi rõ nguồn `synthetic` hoặc `real`. Môi trường Windows cần hỗ trợ timezone `Asia/Ho_Chi_Minh` (đã có `tzdata` trong requirements backend).
+
+Hai file đầu ra nằm trong `local/`:
+
+- `dataset.json` ghi phiên bản dữ liệu, SHA-256 đầu vào/code/đặc trưng đầu ra, danh sách event và label theo train/test, số event theo lớp/hộ, chất lượng readings/nhãn và các ca cần rà soát.
+- `samples.jsonl` chứa các snapshot 30/60/120 giây tính từ **giờ bắt đầu nhãn thật**, cùng snapshot cuối tại `end_at`. Mỗi dòng ghi `event_key`, nhãn đích, split và snapshot. Khi huấn luyện, đầu vào là `features.values`; các trường nhãn, ID, split và thời điểm phục vụ ghép dữ liệu/đánh giá.
+
+Loader kiểm tra schema bằng models dùng chung, số dòng, SHA-256 và revision nhãn. Replay chống trùng bằng ML-01, phát theo giờ nhận, bỏ mẫu có timestamp không tăng như luồng realtime. Các mẫu thiếu giữ `null`.
+
+Chỉ ghép nhãn cùng hộ/phòng giao khoảng event. Phiên phải `completed` và `confirmed` để làm ground truth. Event đang mở, thiếu nhãn, giao nhãn chưa chắc, giao nhiều phiên nhãn hoặc thuộc `background`/`unknown`/`mixed` được ghi trong audit và loại khỏi bộ phân loại 7 lớp. Ca đa nhãn cần rà soát và chia đoạn chồng lấn để đánh giá `mixed` riêng. Các phiên nền và nhãn chưa được phát hiện vẫn có ID cùng split trong metadata để ML-08 tính báo giả/bỏ sót.
+
+Có nhiều hộ thì giữ nguyên mỗi hộ trong một tập; `--test-groups` hộ cuối theo thứ tự mã hộ được giữ lại để test. Có một hộ thì giữ lại các ngày cuối theo giờ Việt Nam. Toàn bộ các cửa sổ của cùng event giữ cùng split. Event train có cửa sổ nền/guard dùng chung readings với event test sẽ bị loại và ghi lý do. Cần số nhóm lớn hơn `--test-groups`; kiểm tra `ready_for_training` và cảnh báo lớp thiếu trước ML-07. Việc chọn ngưỡng, tiền xử lý và tuning tiếp theo dùng tập train.
+
+Tại mỗi mốc đánh giá, `not_detected` nghĩa là chưa quan sát được phát hiện, `event_closed` nghĩa là event đã kết thúc; cả hai giữ `features=null` và còn nguyên dòng trong dataset. `available` nghĩa là có snapshot; các cột cảm biến thiếu trong snapshot vẫn có thể là `null`.
+
+Với gói `synthetic-h01-v0.2` hiện tại, mặc định trên khóa 02–05/12/2026 vào train và 06–07/12/2026 vào test: 28/14 event, mỗi lớp 4/2 event, tổng 168 dòng theo các cửa sổ. Đây là dataset synthetic một hộ để phát triển ML-07/ML-08. Phần nghiệm thu ML-06 trên dữ liệu thu thật còn cần export readings/nhãn thật của nhóm.
+
+Chạy lại lệnh với cùng dữ liệu/code cho kết quả giống nhau. Khi đổi dữ liệu, code hoặc split, chọn thư mục đầu ra mới để giữ bản đã khóa cho việc so sánh. Dùng `python -m unittest discover -s tests -p test_ml_dataset.py -v` để chạy test riêng ML-06.
