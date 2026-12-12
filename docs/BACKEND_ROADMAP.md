@@ -69,7 +69,7 @@
   - [x] Đã xác minh chạy thật `ML_PIPELINE_MODE=rule` với `ml.detector`, `ml.features`, `ml.baseline` (PR #14 của Thành) nối `RealtimeMlOrchestrator` + `llm.mock_reviewer` trên kịch bản `frying`.
   - [ ] Chạy `backend/scripts/export_dataset.py` sau đợt thu thực tế (bỏ demo & unsynced) để khóa phiên bản dataset M4 (kèm `manifest.json` SHA-256 & `label_revisions`) bàn giao cho Thành huấn luyện/đánh giá, và xác minh `ML_PIPELINE_MODE=model` khi Thành có RF/XGB.
 - [x] **Chặng 11A — Công cụ phát lại demo & dự phòng bảo vệ (`backend/scripts/replay_demo.py`):**
-  - Hỗ trợ 3 nguồn dữ liệu chuẩn Contract v1: kịch bản tích hợp sẵn (`frying` 155s đủ mốc 30/60/120s, `occupied_room` 85s kích hoạt câu hỏi Telegram, `spike` 40s thiếu SGP40/SCD40), file JSONL/JSON (`export_dataset.py` `readings.jsonl`, output `ml.replay`, fixture) và đọc trực tiếp từ SQLite DB đã thu (`--from-db`).
+  - Hỗ trợ 3 nguồn dữ liệu chuẩn Contract v1: kịch bản tích hợp sẵn (`frying` 200s đủ mốc 30/60/120s, `occupied_room` 130s kích hoạt câu hỏi Telegram, `spike` 88s thiếu SGP40/SCD40), file JSONL/JSON (`export_dataset.py` `readings.jsonl`, output `ml.replay`, fixture) và đọc trực tiếp từ SQLite DB đã thu (`--from-db`).
   - Hỗ trợ phát tốc độ thật (`--speed 1`), tua nhanh (`--speed 5`), bắn tức thời (`--speed 0`), giới hạn khoảng trống (`--max-gap-s`), dịch chuyển timestamp an toàn không bao giờ gây `CLOCK_SKEW_FUTURE`, đổi mã demo (`--remap-*`), gửi `status online` / `LWT`, và xuất bản ghi ẩn danh (`--export-jsonl`, `--dry-run`) cho M6.
   - Kiểm thử đầy đủ + xác minh `contracts/v1.schema.json` trong `backend/tests/test_replay_demo.py`.
 - [ ] **Chặng 11B — Diễn tập Demo end-to-end 3 tiến trình cùng cả nhóm (M6, F1–F8):**

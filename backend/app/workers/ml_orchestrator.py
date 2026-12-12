@@ -30,8 +30,10 @@ from backend.app.services.llm_review import LlmReviewerFn, run_llm_review
 logger = get_logger('ml_orchestrator')
 
 EARLY_WINDOWS: tuple[int, ...] = (30, 60, 120)
-_IDLE_BUFFER_WINDOW = timedelta(seconds=60)
-_BASELINE_LOOKBACK_MARGIN = timedelta(seconds=35)
+# 300s feature baseline, 60s SCD40 recovery context, and up to 60s for
+# three trigger samples arriving just under the detector's 30s gap limit.
+_IDLE_BUFFER_WINDOW = timedelta(seconds=420)
+_BASELINE_LOOKBACK_MARGIN = timedelta(seconds=360)
 _MAX_ACTIVE_EVENT_READINGS = 14_400
 _DEFAULT_QUEUE_MAXSIZE = 2048
 
@@ -115,7 +117,7 @@ class _ActiveNodeEvent:
 class ThanhMlPipelineAdapter:
     """Adapter bridging Thành's ml.detector + ml.features + ml.baseline into MlPipeline.
 
-    Maintains a causal per-node rolling buffer (preserving >=30s pre-event baseline)
+    Maintains a causal per-node rolling buffer (300s baseline plus recovery context)
     and schedules early predictions at detected_at + 30/60/120s plus final on close.
     """
 
@@ -127,6 +129,8 @@ class ThanhMlPipelineAdapter:
         *,
         early_windows: Sequence[int] = EARLY_WINDOWS,
     ) -> None:
+        from ml.readings import Scd40Guard
+
         self._detector = detector
         self._extract_features = extract_features_fn
         self._predict = predict_fn
@@ -134,6 +138,7 @@ class ThanhMlPipelineAdapter:
         self._last_ts: dict[str, datetime] = {}
         self._buffers: dict[str, list[tuple[datetime, dict[str, Any]]]] = {}
         self._active: dict[str, _ActiveNodeEvent] = {}
+        self._guard = Scd40Guard()
 
     def _prune_idle(self, node_id: str, now_ts: datetime) -> None:
         cutoff = now_ts - _IDLE_BUFFER_WINDOW
@@ -167,6 +172,7 @@ class ThanhMlPipelineAdapter:
 
         buf = self._buffers.setdefault(node_id, [])
         buf.append((ts, reading))
+        guarded = self._guard.apply(reading)
 
         evt = self._detector.process(reading)
 
@@ -218,8 +224,15 @@ class ThanhMlPipelineAdapter:
             return None
 
         self._prune_active(node_id, active.start_at)
-        if not _has_valid_pm25(reading):
-            return None
+        trigger = getattr(active.event, 'trigger', 'pm25')
+        if trigger == 'pm25':
+            if not _has_valid_pm25(reading):
+                return None
+        else:
+            from ml.readings import usable_measurement
+
+            if usable_measurement(guarded, trigger) is None:
+                return None
 
         buf_readings = [r for _, r in self._buffers[node_id]]
         preds = []

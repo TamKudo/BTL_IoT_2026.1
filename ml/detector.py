@@ -1,17 +1,43 @@
-"""PM2.5 event detection on validated contract v1 readings (ML-03)."""
+"""PM2.5 and CO2 event detection on validated contract v1 readings (ML-03)."""
 
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from statistics import median
 
-from ml.readings import format_timestamp, parse_timestamp, usable_measurement
+from ml.readings import (
+    Scd40Guard,
+    format_timestamp,
+    parse_timestamp,
+    usable_measurement,
+)
 
-START_DELTA = 15
-END_DELTA = 5
-START_SAMPLES = 3
-END_SAMPLES = 10
-BASELINE_ALPHA = 0.02
 MAX_VALID_GAP = timedelta(seconds=30)
+MAX_EVENT_DURATION = timedelta(minutes=30)  # provisional
+# Turn on only after the firmware stops producing VOC jumps when the SCD40 fails.
+VOC_TRIGGER_ENABLED = False
+
+
+@dataclass(frozen=True)
+class _Rule:
+    field: str
+    sign: int             # +1: event raises the signal, -1: event lowers it
+    open_delta: float
+    close_delta: float
+    open_samples: int
+    close_samples: int
+    history: int          # samples kept for the median baseline (about 5 minutes)
+    min_history: int      # samples needed before this signal may open an event
+
+
+# Order matters: PM2.5 wins when several signals trigger on the same reading.
+RULES = (
+    _Rule('pm25', +1, 15, 5, 3, 10, history=300, min_history=30),
+    # SCD40 gives a new sample about every 5 s.
+    _Rule('co2', +1, 150, 75, 3, 3, history=60, min_history=6),
+    _Rule('voc_raw', -1, 400, 130, 3, 10, history=300, min_history=30),
+)
 
 
 @dataclass(frozen=True)
@@ -23,6 +49,7 @@ class DetectedEvent:
     detected_at: str
     baseline_pm25: float
     end_at: str | None = None
+    trigger: str = 'pm25'  # local only, not part of the API payloads
 
     @property
     def status(self) -> str:
@@ -45,75 +72,142 @@ class DetectedEvent:
 
 
 @dataclass
-class _PM25State:
-    baseline: float
-    last_valid_at: datetime
-    pending_high: list[datetime] = field(default_factory=list)
-    low_count: int = 0
-    event: DetectedEvent | None = None
+class _Channel:
+    history: deque
+    streak: list[datetime] = field(default_factory=list)
+    last_valid_at: datetime | None = None
+    last_sample: str | None = None
 
-    def close(self, end_at: datetime) -> DetectedEvent | None:
-        if self.event is None:
-            return None
+
+@dataclass
+class _NodeState:
+    channels: dict[str, _Channel] = field(default_factory=lambda: {
+        rule.field: _Channel(deque(maxlen=rule.history)) for rule in RULES
+    })
+    last_at: datetime | None = None
+    event: DetectedEvent | None = None
+    baseline: float = 0.0   # frozen baseline of the triggering signal
+    low_count: int = 0
+
+    def close(self, end_at: datetime) -> DetectedEvent:
         closed = replace(self.event, end_at=format_timestamp(end_at))
         self.event = None
         self.low_count = 0
+        for channel in self.channels.values():
+            channel.streak.clear()
         return closed
 
 
 class PM25Detector:
     """Consume readings in arrival order and emit only event opens/closes.
 
-    The caller supplies v1 readings already deduplicated by ingest or ML-01.
-    Keep one instance per stream and call process serially. State lives in memory.
+    The name is kept for existing callers; CO2 (and optionally VOC) can also
+    open an event. Keep one instance per stream and call process serially.
     """
 
     def __init__(self) -> None:
-        self._last_seen: dict[str, datetime] = {}
-        self._states: dict[str, _PM25State] = {}
+        self._states: dict[str, _NodeState] = {}
+        self._guard = Scd40Guard()
 
     def process(self, reading: Mapping) -> DetectedEvent | None:
         raw_timestamp = reading.get('timestamp')
         if raw_timestamp is None or reading.get('time_synced') is not True:
             return None
-        timestamp = parse_timestamp(raw_timestamp)
+        now = parse_timestamp(raw_timestamp)
         node_id = reading['node_id']
-        last_seen = self._last_seen.get(node_id)
-        if last_seen is not None and timestamp <= last_seen:
+        state = self._states.setdefault(node_id, _NodeState())
+        if state.last_at is not None and now <= state.last_at:
             return None
-        self._last_seen[node_id] = timestamp
 
-        pm25 = usable_measurement(reading, 'pm25')
-        if pm25 is None:
-            return None
-        state = self._states.get(node_id)
-        if state is None or timestamp - state.last_valid_at > MAX_VALID_GAP:
-            self._states[node_id] = _PM25State(pm25, timestamp)
-            return state.close(state.last_valid_at) if state is not None else None
+        if state.last_at is not None and now - state.last_at > MAX_VALID_GAP:
+            closed = state.close(state.last_at) if state.event else None
+            state = self._states[node_id] = _NodeState()
+            self._feed(state, self._guard.apply(reading), now)
+            state.last_at = now
+            return closed
 
-        state.last_valid_at = timestamp
+        state.last_at = now
+        return self._feed(state, self._guard.apply(reading), now)
+
+    def _feed(self, state: _NodeState, reading: Mapping, now: datetime) -> DetectedEvent | None:
+        fresh = {}
+        for rule in RULES:
+            if rule.field == 'voc_raw' and not VOC_TRIGGER_ENABLED:
+                continue
+            value = usable_measurement(reading, rule.field)
+            if value is None:
+                continue
+            channel = state.channels[rule.field]
+            if rule.field == 'co2':
+                # Do not count one SCD40 sample several times.
+                sample = reading.get('scd40_sample_at')
+                if sample is None or sample == channel.last_sample:
+                    continue
+                channel.last_sample = sample
+            if (state.event is None and channel.last_valid_at is not None
+                    and now - channel.last_valid_at > MAX_VALID_GAP):
+                # The sensor was away: relearn the baseline instead of using old values.
+                channel.streak.clear()
+                channel.history.clear()
+            channel.last_valid_at = now
+            fresh[rule.field] = value
+
         if state.event is not None:
-            state.low_count = state.low_count + 1 if pm25 < state.baseline + END_DELTA else 0
-            if state.low_count == END_SAMPLES:
-                return state.close(timestamp)
-            return None
+            return self._update_event(state, fresh, now)
 
-        if pm25 <= state.baseline + START_DELTA:
-            state.pending_high.clear()
-            state.baseline = (1 - BASELINE_ALPHA) * state.baseline + BASELINE_ALPHA * pm25
-            return None
+        opened = None
+        for rule in RULES:
+            if rule.field not in fresh:
+                continue
+            value = fresh[rule.field]
+            channel = state.channels[rule.field]
+            if len(channel.history) >= rule.min_history:
+                baseline = median(channel.history)
+                if rule.sign * (value - baseline) > rule.open_delta:
+                    channel.streak.append(now)
+                    if len(channel.streak) >= rule.open_samples and opened is None:
+                        opened = (rule, channel.streak[0], baseline)
+                    continue  # keep the baseline frozen during a streak
+            channel.streak.clear()
+            channel.history.append(value)
 
-        state.pending_high.append(timestamp)
-        if len(state.pending_high) < START_SAMPLES:
+        if opened is None:
             return None
-
+        rule, start, baseline = opened
+        pm25_history = state.channels['pm25'].history
+        if not pm25_history:
+            return None
+        state.baseline = baseline
         state.event = DetectedEvent(
             home_id=reading['home_id'],
             room_id=reading['room_id'],
-            node_id=node_id,
-            start_at=format_timestamp(state.pending_high[0]),
-            detected_at=format_timestamp(timestamp),
-            baseline_pm25=state.baseline,
+            node_id=reading['node_id'],
+            start_at=format_timestamp(start),
+            detected_at=format_timestamp(now),
+            baseline_pm25=float(median(pm25_history)),
+            trigger=rule.field,
         )
-        state.pending_high.clear()
         return state.event
+
+    def _update_event(self, state: _NodeState, fresh: dict, now: datetime) -> DetectedEvent | None:
+        rule = next(r for r in RULES if r.field == state.event.trigger)
+        channel = state.channels[rule.field]
+
+        if now - parse_timestamp(state.event.start_at) >= MAX_EVENT_DURATION:
+            closed = state.close(now)
+            for item in state.channels.values():
+                item.history.clear()  # learn a new baseline
+            return closed
+
+        if rule.field not in fresh:
+            # The triggering sensor disappeared: close at its last valid sample.
+            if now - channel.last_valid_at > 2 * MAX_VALID_GAP:
+                return state.close(max(channel.last_valid_at,
+                                       parse_timestamp(state.event.detected_at)))
+            return None
+
+        low = rule.sign * (fresh[rule.field] - state.baseline) < rule.close_delta
+        state.low_count = state.low_count + 1 if low else 0
+        if state.low_count >= rule.close_samples:
+            return state.close(now)
+        return None

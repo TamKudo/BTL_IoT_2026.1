@@ -105,7 +105,20 @@ Các khóa trong `context` là tùy chọn. `occupancy` là số nguyên không 
 | features | object/null | Snapshot đặc trưng mới nhất, hoặc null khi chưa tính |
 | predictions | array[object] | Kết quả theo từng mốc quan sát |
 
-Đặc trưng phiên bản `features_v1`: `pm25_peak`, `pm25_delta`, `pm25_slope`, `pm10_peak`, `pm25_pm10_ratio`, `voc_raw_delta`, `co2_delta`, `temperature_delta`, `humidity_delta`, `duration_s`, `valid_sample_ratio`. `peak` là giá trị lớn nhất trong cửa sổ. `delta` lấy giá trị hợp lệ cuối trừ mức nền có trước sự kiện, cùng đơn vị với số đo. `pm25_pm10_ratio` lấy tỷ lệ hai đỉnh. `pm25_slope` là độ dốc hồi quy tuyến tính của PM2.5 theo thời gian (µg/m³/giây). `valid_sample_ratio` lấy số slot 1 giây có PM2.5 hợp lệ chia số slot kỳ vọng trong cửa sổ. Trả `null` khi thiếu dữ liệu hoặc mẫu số bằng 0. Thành ghi cách chọn mức nền và làm tròn slot trong `ml/` khi triển khai, dùng cùng cách tính lúc huấn luyện và suy luận.
+Đặc trưng phiên bản `features_v1` giữ 11 khóa: `pm25_peak`, `pm25_delta`, `pm25_slope`, `pm10_peak`, `pm25_pm10_ratio`, `voc_raw_delta`, `co2_delta`, `temperature_delta`, `humidity_delta`, `duration_s`, `valid_sample_ratio`. Quy tắc tính từ đợt cập nhật `rule-v2`:
+
+- `pm25_peak`, `pm10_peak` là số đo hợp lệ lớn nhất trong `[start_at, as_of]`. `pm25_delta` là PM2.5 hợp lệ cuối trong cửa sổ trừ nền PM2.5 đã chốt từ detector.
+- Nền của VOC, CO₂, nhiệt độ và độ ẩm là trung vị các mẫu hợp lệ trong `[start_at - 300 giây, start_at)`, đã có sẵn trước `start_at`. SCD40 tính mỗi `scd40_sample_at` một lần để mẫu phát lặp không làm lệch trung vị.
+- `voc_raw_delta = min(voc_raw trong cửa sổ) - trung vị nền VOC`. Raw SGP40 giảm theo đáp ứng VOC tăng, nên delta âm là hướng baseline xét cho tín hiệu VOC tăng.
+- `co2_delta`, `temperature_delta`, `humidity_delta` lấy số đo hợp lệ lớn nhất của từng kênh trong cửa sổ trừ trung vị nền của kênh đó. Đây là mức tăng lớn nhất theo hướng tín hiệu. Các delta giữ đơn vị số đo và trả `null` khi thiếu nền hoặc mẫu sự kiện.
+- `pm25_pm10_ratio` là tỷ lệ hai đỉnh. `pm25_slope` là độ dốc hồi quy PM2.5 theo thời gian thực, đơn vị µg/m³/giây.
+- `valid_sample_ratio` lấy số slot 1 giây có PM2.5 hợp lệ chia số slot kỳ vọng. Slot neo tại `start_at`, chỉ số là `floor((timestamp - start_at + 0,5 giây) / 1 giây)` để chịu lệch timestamp vài mili giây. Số slot kỳ vọng dùng cùng phép làm tròn với `as_of`, cộng 1. Mỗi slot chỉ đếm một lần. Có reading nhưng không có PM2.5 hợp lệ thì tỷ lệ bằng 0, không có reading trong cửa sổ thì bằng `null`.
+
+Chỉ dùng mẫu cùng hộ/phòng/node đã có sẵn tới `as_of`. Nếu có `received_at`, mốc sẵn có là `max(timestamp, received_at)`. Snapshot sớm chỉ dùng dữ liệu đến `as_of`.
+
+Tên trường và `feature_version='features_v1'` giữ nguyên theo quyết định của nhóm. Bốn delta VOC/SCD40 đã đổi cách tính so với bản trước (giá trị cuối trừ nền). Dataset và kết quả đánh giá cần ghi phiên bản dữ liệu cùng revision code ML; dựng lại đặc trưng của toàn bộ split bằng cùng cách tính. Snapshot đã lưu từ trước giữ kết quả tính tại thời điểm tạo.
+
+Bộ lọc ML tạm thời loại VOC raw từ 65000 trở lên. `Scd40Guard` bỏ SCD40 và SGP40 trong lúc cờ SCD40 khác `ok` và 60 giây từ reading lỗi cuối. Dữ liệu cảm biến gốc vẫn lưu đầy đủ. Trigger VOC đang tắt, chỉ bật sau khi xác minh firmware đã xử lý lỗi liên quan SCD40/SGP40.
 
 Snapshot `features` gồm `as_of` và `values`. `values` chứa các khóa `features_v1` ở trên, với số hoặc null. `duration_s` trong snapshot sớm là thời gian đã quan sát, tính từ `start_at` tới `as_of`. API trả `end_at=null` khi `ongoing`, và `end_at >= detected_at` khi `closed`.
 

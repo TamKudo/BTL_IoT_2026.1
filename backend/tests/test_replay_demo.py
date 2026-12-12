@@ -113,7 +113,7 @@ class TestReplayDemo(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_builtin_scenarios_match_v1_schema_and_reject_unknown(self) -> None:
-        expected_counts = {'frying': 155, 'occupied_room': 85, 'spike': 40, 'pilot_demo': 250}
+        expected_counts = {'frying': 200, 'occupied_room': 130, 'spike': 88, 'pilot_demo': 250}
         for name in BUILTIN_SCENARIOS:
             readings = build_builtin_scenario(name)
             self.assertEqual(len(readings), expected_counts[name])
@@ -215,7 +215,7 @@ class TestReplayDemo(unittest.TestCase):
             encoding='utf-8',
         )
         loaded_ml = load_readings_from_file(ml_jsonl)
-        self.assertEqual(len(loaded_ml), 72)
+        self.assertEqual(len(loaded_ml), 312)
         remapped = prepare_replay_stream(
             loaded_ml,
             speed=0.0,
@@ -225,7 +225,7 @@ class TestReplayDemo(unittest.TestCase):
             remap_node='N01',
             include_status=False,
         )
-        self.assertEqual(len(remapped), 36)
+        self.assertEqual(len(remapped), 132)
         self.assertTrue(all(e.topic == 'iot/v1/H01/N01/telemetry' for e in remapped))
 
         # 5. Load shared fixture dict (contracts/fixtures/telemetry.json): skips status_online/status_lwt cleanly.
@@ -235,9 +235,9 @@ class TestReplayDemo(unittest.TestCase):
         # 6. Export anonymized JSONL & CLI dry-run smoke test.
         backup_path = self.tmp_dir / 'backup.jsonl'
         written = export_anonymized_jsonl(remapped, backup_path)
-        self.assertEqual(written, 36)
+        self.assertEqual(written, 132)
         reloaded = load_readings_from_file(backup_path)
-        self.assertEqual(len(reloaded), 36)
+        self.assertEqual(len(reloaded), 132)
         for pkt in reloaded:
             _assert_def(pkt, 'telemetry')
 
@@ -286,7 +286,7 @@ class TestReplayDemo(unittest.TestCase):
         self.assertEqual(clients[0].connected, ('127.0.0.1', 1883, 30))
         self.assertEqual((clients[0].loop_started, clients[0].loop_stopped, clients[0].disconnected), (1, 1, 1))
         self.assertTrue(all(qos == 1 for _, _, qos, _ in clients[0].published))
-        self.assertAlmostEqual(sum(sleeps), 84.0 / 5.0, places=3)
+        self.assertAlmostEqual(sum(sleeps), 129.0 / 5.0, places=3)
 
         # Ctrl+C mid-stream still cleanly stops loop & disconnects.
         interrupted_client = _FakeMqttClient('c-int', fail_after=3)
@@ -322,8 +322,8 @@ class TestReplayDemo(unittest.TestCase):
             st_online = client.get('/api/v1/nodes/N01/status', headers=hdr).json()
             self.assertTrue(st_online['online'])
             self.assertEqual(st_online['missing_packets'], 0)
-            rd_list = client.get('/api/v1/readings?home_id=H01&node_id=N01&limit=100', headers=hdr).json()
-            self.assertEqual(len(rd_list['items']), 85)
+            rd_list = client.get('/api/v1/readings?home_id=H01&node_id=N01&limit=200', headers=hdr).json()
+            self.assertEqual(len(rd_list['items']), 130)
 
             # Final LWT message marks node offline cleanly.
             lwt = events[-1]

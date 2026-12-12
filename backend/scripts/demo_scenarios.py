@@ -44,24 +44,24 @@ class _PhaseWindow:
 
 
 _SCENARIO_SPECS: dict[str, _ScenarioSpec] = {
-    # 15s baseline -> 125s frying spike (30/60/120s + final) -> 15s recovery.
+    # 60s baseline -> 125s frying spike (30/60/120s + final) -> 15s recovery.
     'frying': _ScenarioSpec(
-        155, 15, 140, (10.0, 15.0), (78.0, 95.0), 25000, 25380, (580.0, 25.4, 55.0), (650.0, 27.2, 56.0),
+        200, 60, 185, (10.0, 15.0), (78.0, 95.0), 25000, 24620, (580.0, 25.4, 55.0), (650.0, 27.2, 56.0),
     ),
-    # 15s baseline -> 55s moderate PM2.5 + CO2 rise (30s + 60s + final) -> 15s recovery.
+    # 60s baseline -> 55s moderate PM2.5 + CO2 rise (30s + 60s + final) -> 15s recovery.
     'occupied_room': _ScenarioSpec(
-        85, 15, 70, (10.0, 14.0), (32.0, 38.0), 25000, 25040, (600.0, 25.5, 57.0), (820.0, 26.0, 58.0),
+        130, 60, 115, (10.0, 14.0), (32.0, 38.0), 25000, 24960, (600.0, 25.5, 57.0), (820.0, 26.0, 58.0),
     ),
-    # Fast 40s smoke scenario: SDS011 spike while SGP40 & SCD40 report unavailable (null).
+    # 60s baseline before a short spike with SGP40 & SCD40 unavailable.
     'spike': _ScenarioSpec(
-        40, 12, 27, (8.0, 13.0), (75.0, 92.0), None, None, None, None,
+        88, 60, 75, (8.0, 13.0), (75.0, 92.0), None, None, None, None,
     ),
 }
 
 # Grounded on real pilot-2026-12-09.db baseline (15:59..16:07 UTC, N01/H01/R01):
 # - Event 1 (15..74s): occupied_room (real CO2 peak 720->1520 ppm + moderate PM2.5 +20).
-# - Event 2 (90..154s): frying (high PM2.5 +56.5, VOC +380, temp +1.8 C).
-# - Event 3 (170..234s): unknown/ambiguous fine-smoke case (high PM2.5/PM10=0.94, mild VOC +160,
+# - Event 2 (90..154s): frying (high PM2.5 +56.5, VOC -380, temp +1.8 C).
+# - Event 3 (170..234s): unknown/ambiguous fine-smoke case (high PM2.5/PM10=0.94, mild VOC -160,
 #   flat temp +0.2 C -> ML rule returns 'unknown'/'uncertain' -> LLM reviews & asks user).
 _PILOT_DEMO_TOTAL_S = 250
 _PILOT_BASE_PM = (25.5, 37.5)
@@ -69,8 +69,8 @@ _PILOT_BASE_VOC = 31670
 _PILOT_BASE_SCD = (720.0, 27.3, 86.2)
 _PILOT_PHASES: tuple[_PhaseWindow, ...] = (
     _PhaseWindow(15, 65, 75, (45.5, 56.0), 31710, (1520.0, 27.5, 87.2)),
-    _PhaseWindow(90, 145, 155, (82.0, 98.0), 32050, (810.0, 29.1, 87.5)),
-    _PhaseWindow(170, 225, 235, (74.0, 79.0), 31830, (740.0, 27.5, 86.0)),
+    _PhaseWindow(90, 145, 155, (82.0, 98.0), 31290, (810.0, 29.1, 87.5)),
+    _PhaseWindow(170, 225, 235, (74.0, 79.0), 31510, (740.0, 27.5, 86.0)),
 )
 
 

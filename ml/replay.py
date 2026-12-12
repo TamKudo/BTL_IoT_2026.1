@@ -14,7 +14,7 @@ from ml.readings import MEASUREMENT_FIELDS, format_timestamp
 
 def replay_readings(*, include_multisensor: bool = False) -> Iterator[dict]:
     """Yield one reading per simulated second, with the stable scenario first."""
-    baseline = (5,) * 12
+    baseline = (5,) * 60
     elevated = (80,) * 12
     scenarios = (
         ('demo-stable', baseline * 3),
@@ -47,7 +47,7 @@ def replay_readings(*, include_multisensor: bool = False) -> Iterator[dict]:
                 scd40_delay = seq % 5
                 reading.update(
                     pm10=pm25 * 1.25,
-                    voc_raw=25400 if seq >= len(baseline) else 25000,
+                    voc_raw=24400 if seq >= len(baseline) else 25000,
                     co2=600,
                     temperature=27 if seq - scd40_delay >= len(baseline) else 25,
                     humidity=55,
@@ -61,8 +61,8 @@ def replay_readings(*, include_multisensor: bool = False) -> Iterator[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog=('Expected output: 36 readings at 5 ug/m3 from demo-stable, then '
-                '36 readings from demo-spike (12 at 5, 12 at 80, 12 at 5). '
+        epilog=('Expected output: 180 readings at 5 ug/m3 from demo-stable, then '
+                '132 readings from demo-spike (60 at 5, 12 at 80, 60 at 5). '
                 'Timestamps advance by one simulated second per reading.'),
     )
     mode = parser.add_mutually_exclusive_group()

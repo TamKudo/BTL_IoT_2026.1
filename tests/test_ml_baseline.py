@@ -36,9 +36,9 @@ class MLRuleBaselineTest(unittest.TestCase):
 
     def test_each_rule_uses_several_signals_at_thresholds(self):
         cases = {
-            'frying': {'pm25_peak': 40.0, 'voc_raw_delta': 200, 'temperature_delta': 1.0},
+            'frying': {'pm25_peak': 40.0, 'voc_raw_delta': -200, 'temperature_delta': 1.0},
             'boiling': {'humidity_delta': 3.0, 'temperature_delta': 0.5},
-            'cleaning': {'voc_raw_delta': 500},
+            'cleaning': {'voc_raw_delta': -500, 'co2_delta': 49},
             'occupied_room': {'voc_raw_delta': -100, 'co2_delta': 150},
         }
         for label, values in cases.items():
@@ -50,12 +50,12 @@ class MLRuleBaselineTest(unittest.TestCase):
         cases = (
             {'pm25_peak': 80.0},
             {'pm25_peak': 80.0, 'voc_raw_delta': 400},
-            {'co2_delta': 180},
-            {'co2_delta': 180, 'voc_raw_delta': -101},
+            {'co2_delta': 149},
+            {'co2_delta': 50, 'voc_raw_delta': -500},
             {'voc_raw_delta': 600, 'pm25_peak': None},
             {'voc_raw_delta': 600, 'valid_sample_ratio': 0.799},
             {'voc_raw_delta': 600, 'valid_sample_ratio': None},
-            {'voc_raw_delta': 600, 'temperature_delta': 1.0, 'humidity_delta': 4.0},
+            {'voc_raw_delta': -600, 'co2_delta': 0, 'temperature_delta': 1.0, 'humidity_delta': 4.0},
             {'voc_raw_delta': 10, 'co2_delta': 180, 'temperature_delta': 1.0, 'humidity_delta': 4.0},
         )
         for values in cases:
@@ -87,9 +87,10 @@ class MLRuleBaselineTest(unittest.TestCase):
         def reading(second, pm25, voc):
             return {'home_id': 'H01', 'room_id': 'R01', 'node_id': 'N01', 'time_synced': True,
                     'timestamp': timestamp(second), 'pm25': pm25, 'voc_raw': voc,
-                    'sensor_flags': {'sds011': 'ok', 'sgp40': 'ok'}}
+                    'co2': 600, 'scd40_sample_at': timestamp(second),
+                    'sensor_flags': {'sds011': 'ok', 'sgp40': 'ok', 'scd40': 'ok'}}
 
-        readings = [reading(-1, 10, 20000)] + [reading(i, 30, 20500) for i in range(33)]
+        readings = [reading(-1, 10, 20000)] + [reading(i, 30, 19500) for i in range(33)]
         requests = list(closed_event_requests(self.event, iter(readings)))
         self.assertEqual([next(iter(item)) for item in requests], [
             'event_create_request', 'prediction_create_request', 'event_patch_request', 'final_prediction_request',
@@ -137,7 +138,7 @@ class MLRuleBaselineTest(unittest.TestCase):
                 for prediction in predictions:
                     self.assertEqual(prediction['source_label'], label)
                     self.assertEqual(prediction['method'], 'rule')
-                    self.assertEqual(prediction['model_version'], 'rule-v1')
+                    self.assertEqual(prediction['model_version'], 'rule-v2')
                     self.assertIsNone(prediction['confidence'])
                     self.assertIsNone(prediction['review_of_prediction_id'])
                     self.assertEqual(prediction['features']['as_of'], prediction['as_of'])

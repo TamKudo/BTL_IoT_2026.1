@@ -1,14 +1,21 @@
-from copy import deepcopy
-from datetime import datetime
 import io
 import json
-from contextlib import redirect_stderr, redirect_stdout
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from ml.readings import (
-    DEFAULT_INPUT, MEASUREMENT_FIELDS, clean_readings, load_fixture, main,
+    DEFAULT_INPUT,
+    MEASUREMENT_FIELDS,
+    Scd40Guard,
+    clean_readings,
+    format_timestamp,
+    load_fixture,
+    main,
+    usable_measurement,
 )
 
 
@@ -21,6 +28,25 @@ class MLReadingsTest(unittest.TestCase):
         packet = deepcopy(self.fixture['valid'])
         packet.update(changes)
         return packet
+
+    def test_voc_invalid_sentinel_filter_keeps_raw_measurements(self):
+        for raw, expected in ((64999, 64999.0), (65000, None), (65535, None)):
+            packet = self.packet(voc_raw=raw)
+            self.assertEqual(usable_measurement(packet, 'voc_raw'), expected)
+            self.assertEqual(packet['voc_raw'], raw)
+
+    def test_scd40_guard_recovers_at_60_seconds_and_is_per_node(self):
+        guard = Scd40Guard()
+        start = datetime(2026, 11, 26, tzinfo=UTC)
+        def sample(second, **changes):
+            return self.packet(timestamp=format_timestamp(start + timedelta(seconds=second)), **changes)
+        failed = sample(0, sensor_flags={'sds011': 'ok', 'sgp40': 'ok', 'scd40': 'error'})
+        self.assertEqual(guard.apply(failed)['sensor_flags']['sgp40'], 'error')
+        recovering = sample(59)
+        self.assertEqual(guard.apply(recovering)['sensor_flags']['scd40'], 'error')
+        self.assertEqual(recovering['sensor_flags']['scd40'], 'ok')
+        self.assertEqual(guard.apply(sample(59, node_id='N02'))['sensor_flags']['sgp40'], 'ok')
+        self.assertEqual(guard.apply(sample(60))['sensor_flags']['scd40'], 'ok')
 
     def test_shared_fixture_counts_and_missing_measurements(self):
         result = load_fixture()

@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import isfinite
 from pathlib import Path
 
@@ -18,6 +18,8 @@ MEASUREMENT_SENSORS = {
 MEASUREMENT_FIELDS = tuple(MEASUREMENT_SENSORS)
 UTC_TIMESTAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{3})?Z')
 IDENTIFIER = re.compile(r'[A-Za-z0-9_-]{1,64}')
+VOC_RAW_INVALID_FROM = 65000  # 65529/65535 are read failures flagged 'ok'
+SCD40_SETTLE = timedelta(seconds=60)
 
 
 def parse_timestamp(value: str) -> datetime:
@@ -41,11 +43,38 @@ def usable_measurement(reading: Mapping, field: str) -> float | None:
         return None
     if (field == 'voc_raw' and type(value) is not int) or (field == 'humidity' and value > 100):
         return None
+    if field == 'voc_raw' and value >= VOC_RAW_INVALID_FROM:
+        return None
     try:
         value = float(value)
     except OverflowError:
         return None
     return value if isfinite(value) else None
+
+
+class Scd40Guard:
+    """Workaround until the firmware is fixed.
+
+    While the SCD40 is failing, and for SCD40_SETTLE afterwards, mark both SCD40
+    and SGP40 as unusable. Feed readings of each node in timestamp order.
+    """
+
+    def __init__(self) -> None:
+        self._bad_at: dict[str, datetime] = {}
+
+    def apply(self, reading: Mapping) -> Mapping:
+        flags = reading.get('sensor_flags')
+        timestamp = reading.get('timestamp')
+        if not isinstance(flags, Mapping) or timestamp is None:
+            return reading
+        now = parse_timestamp(timestamp)
+        node_id = reading.get('node_id')
+        if flags.get('scd40') != 'ok':
+            self._bad_at[node_id] = now
+        last_bad = self._bad_at.get(node_id)
+        if last_bad is None or now - last_bad >= SCD40_SETTLE:
+            return reading
+        return {**reading, 'sensor_flags': {**flags, 'scd40': 'error', 'sgp40': 'error'}}
 
 
 @dataclass

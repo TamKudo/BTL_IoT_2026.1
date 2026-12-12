@@ -160,7 +160,7 @@ curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v
 # Xem chi tiết 1 sự kiện cụ thể (gồm đầy đủ dự đoán ML gốc và bản ghi LLM review):
 curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v1/events/<event_id>"
 
-# Các kịch bản có sẵn khác (frying 155s ≈ 31s ở 5x; occupied_room 85s ≈ 17s ở 5x):
+# Các kịch bản có sẵn khác (frying 200s ≈ 40s ở 5x; occupied_room 130s ≈ 26s ở 5x):
 python -m backend.scripts.replay_demo --scenario frying --speed 5 --send-lwt
 python -m backend.scripts.replay_demo --scenario occupied_room --speed 5 --send-lwt
 

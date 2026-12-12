@@ -689,6 +689,56 @@ class TestMlOrchestrator(unittest.TestCase):
             self.assertFalse(app.state.ml_orchestrator.is_running)
             self.assertEqual(seen_by_custom_hook, [1])
 
+    def test_real_adapter_preserves_300_second_feature_baseline(self) -> None:
+        from ml.features import extract_features
+
+        pipeline = resolve_ml_pipeline('rule')
+        readings = []
+        opened = None
+        prediction = None
+        for second in range(433):
+            voc = 26000 if 350 <= second < 400 else 25000
+            packet = _make_telemetry(second, second, pm25=80 if second >= 400 else 10,
+                                     voc_raw=24600 if second >= 400 else voc,
+                                     temperature=27 if second >= 400 else 25)
+            readings.append(packet)
+            step = pipeline.process_reading(packet)
+            if step is not None and step.opened is not None:
+                opened = pipeline._active['N01'].event
+            if step is not None and step.predictions:
+                prediction = step.predictions[0].prediction
+        self.assertEqual(opened.start_at, _ts(400))
+        self.assertEqual(prediction['as_of'], _ts(432))
+        self.assertEqual(prediction['features']['values']['voc_raw_delta'], -400)
+        self.assertEqual(prediction['features'], extract_features(opened, readings, as_of=_ts(432)))
+
+    def test_co2_event_predictions_follow_trigger_availability(self) -> None:
+        for scd_fails in (False, True):
+            with self.subTest(scd_fails=scd_fails):
+                pipeline = resolve_ml_pipeline('rule')
+                predictions = []
+                closed = None
+                for second in range(151):
+                    sample_second = second // 5 * 5
+                    packet = _make_telemetry(
+                        second, second, co2=800 if second >= 60 else 600,
+                        sds011='ok' if second < 75 else 'error',
+                        scd40='error' if scd_fails and second >= 90 else 'ok',
+                    )
+                    if packet['scd40_sample_at'] is not None:
+                        packet['scd40_sample_at'] = _ts(sample_second)
+                    step = pipeline.process_reading(packet)
+                    if step is not None:
+                        predictions.extend(item.prediction for item in step.predictions)
+                        if step.updated is not None and step.updated.status == 'closed':
+                            closed = step.updated
+                if scd_fails:
+                    self.assertEqual(closed.end_at, _ts(85))
+                    self.assertEqual([p['window_s'] for p in predictions], [None])
+                else:
+                    self.assertEqual([p['window_s'] for p in predictions], [30, 60])
+                    self.assertTrue(all(p['source_label'] == 'unknown' for p in predictions))
+
     def test_real_thanh_rule_pipeline_end_to_end_with_replay_frying(self) -> None:
         real_pipeline = resolve_ml_pipeline('rule')
         self.assertIsNotNone(real_pipeline)

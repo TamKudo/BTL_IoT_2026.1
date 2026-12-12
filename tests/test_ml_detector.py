@@ -26,26 +26,32 @@ class MLDetectorTest(unittest.TestCase):
                    'timestamp': timestamp(second), 'pm25': pm25, **changes}
         return self.detector.process(reading)
 
+    def warm(self, pm25=5, node_id='N01'):
+        for second in range(-30, 0):
+            self.assertIsNone(self.process(second, pm25, node_id=node_id))
+
     def test_replay_cli_keeps_raw_readings_and_reports_one_event(self):
         with patch('sys.argv', ['replay']), redirect_stdout(io.StringIO()) as stdout:
             main()
         readings = [json.loads(line) for line in stdout.getvalue().splitlines()]
         self.assertEqual(readings, list(replay_readings()))
-        self.assertEqual(len(readings), 72)
+        self.assertEqual(len(readings), 312)
 
         with patch('sys.argv', ['replay', '--detect']), redirect_stdout(io.StringIO()) as stdout:
             main()
         events = [json.loads(line) for line in stdout.getvalue().splitlines()]
         ongoing = {
             'home_id': 'demo', 'room_id': 'R01', 'node_id': 'demo-spike',
-            'start_at': '2026-11-26T01:00:48.000Z', 'detected_at': '2026-11-26T01:00:50.000Z',
-            'baseline_pm25': 5.0, 'end_at': None, 'status': 'ongoing',
+            'start_at': '2026-11-26T01:04:00.000Z', 'detected_at': '2026-11-26T01:04:02.000Z',
+            'baseline_pm25': 5.0, 'end_at': None, 'status': 'ongoing', 'trigger': 'pm25',
         }
         self.assertEqual(events, [ongoing, {
-            **ongoing, 'end_at': '2026-11-26T01:01:09.000Z', 'status': 'closed',
+            **ongoing, 'end_at': '2026-11-26T01:04:21.000Z', 'status': 'closed',
         }])
 
     def test_interleaved_nodes_keep_their_own_baselines_and_clocks(self):
+        self.warm()
+        self.warm(100, 'N02')
         self.assertIsNone(self.process(0, 5))
         self.assertIsNone(self.process(10, 100, node_id='N02'))
         self.assertIsNone(self.process(1, 80))
@@ -58,6 +64,7 @@ class MLDetectorTest(unittest.TestCase):
         self.assertIsNone(self.process(13, 80, node_id='N02'))
 
     def test_unusable_pm_does_not_initialize_baseline_or_count_towards_transitions(self):
+        self.warm()
         self.assertIsNone(self.process(0, None))
         self.assertIsNone(self.process(1, 80, timestamp=None, time_synced=False))
         self.assertIsNone(self.process(2, 5))
@@ -78,6 +85,7 @@ class MLDetectorTest(unittest.TestCase):
         self.assertIsNone(ongoing.end_at)
 
     def test_late_or_equal_timestamp_does_not_rewind_state(self):
+        self.warm()
         self.assertIsNone(self.process(0, 5))
         self.assertIsNone(self.process(1, 80))
         self.assertIsNone(self.process(4, None))
@@ -94,6 +102,7 @@ class MLDetectorTest(unittest.TestCase):
         self.assertEqual(self.process(16, 5).end_at, '2026-11-26T01:00:16.000Z')
 
     def test_thresholds_are_strict_and_samples_in_hysteresis_reset_counts(self):
+        self.warm(0)
         self.assertIsNone(self.process(0, 0))
         for second in range(1, 4):
             self.assertIsNone(self.process(second, 15))
@@ -104,8 +113,7 @@ class MLDetectorTest(unittest.TestCase):
         self.assertIsNone(self.process(8, 80))
         event = self.process(9, 80)
         self.assertEqual(event.start_at, '2026-11-26T01:00:07.000Z')
-        expected_baseline = 0.98 * (15 * (1 - 0.98**3)) + 0.02 * 5
-        self.assertAlmostEqual(event.baseline_pm25, expected_baseline)
+        self.assertEqual(event.baseline_pm25, 0)
         for second in range(10, 19):
             self.assertIsNone(self.process(second, 0))
         self.assertIsNone(self.process(19, event.baseline_pm25 + 5))
@@ -114,17 +122,51 @@ class MLDetectorTest(unittest.TestCase):
         self.assertEqual(self.process(29, 0).end_at, '2026-11-26T01:00:29.000Z')
 
     def test_gap_closes_at_last_valid_sample_and_reinitializes_baseline(self):
+        self.warm()
         for second, pm25 in enumerate((5, 80, 80)):
             self.assertIsNone(self.process(second, pm25))
         ongoing = self.process(3, 80)
         self.assertEqual(ongoing.status, 'ongoing')
         self.assertIsNone(self.process(33, 80))
-        self.assertIsNone(self.process(60, None))
         closed = self.process(64, 100)
         self.assertEqual(closed.end_at, '2026-11-26T01:00:33.000Z')
         self.assertEqual(closed.start_at, ongoing.start_at)
         for second in range(65, 68):
             self.assertIsNone(self.process(second, 100))
+
+    def test_warmup_prevents_first_spike_from_opening_an_event(self):
+        for second in range(30):
+            self.assertIsNone(self.process(second, 80))
+        self.assertIsNone(self.process(30, 80))
+
+    def test_timeout_closes_and_relearns_baseline(self):
+        self.warm()
+        for second in range(1801):
+            event = self.process(second, 80)
+            if second == 2:
+                self.assertEqual(event.status, 'ongoing')
+            elif second == 1800:
+                self.assertEqual(event.end_at, '2026-11-26T01:30:00.000Z')
+            else:
+                self.assertIsNone(event)
+        for second in range(1801, 1840):
+            self.assertIsNone(self.process(second, 80))
+
+    def test_co2_uses_new_samples_and_can_trigger_with_flat_pm(self):
+        for second in range(30):
+            self.assertIsNone(self.process(second, 10, co2=600,
+                scd40_sample_at=timestamp(second // 5 * 5)))
+        for second in range(30, 40):
+            self.assertIsNone(self.process(second, 10, co2=800,
+                scd40_sample_at=timestamp(second // 5 * 5)))
+        event = self.process(40, 10, co2=800, scd40_sample_at=timestamp(40))
+        self.assertEqual(event.trigger, 'co2')
+        self.assertEqual(event.start_at, '2026-11-26T01:00:30.000Z')
+        self.assertEqual(event.detected_at, '2026-11-26T01:00:40.000Z')
+
+    def test_voc_trigger_stays_disabled(self):
+        for second in range(60):
+            self.assertIsNone(self.process(second, 10, voc_raw=25000 if second < 30 else 24000))
 
     def test_malformed_synced_timestamp_is_rejected(self):
         with self.assertRaises(ValueError):

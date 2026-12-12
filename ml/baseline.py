@@ -7,7 +7,7 @@ from ml.detector import DetectedEvent
 from ml.features import FeatureSnapshot, extract_features
 from ml.readings import format_timestamp, parse_timestamp
 
-MODEL_VERSION = 'rule-v1'
+MODEL_VERSION = 'rule-v2'
 PREDICTION_WINDOWS = (30, 60, 120)
 MIN_PM_COVERAGE = 0.8
 HIGH_PM_EXCESS = 30.0
@@ -26,21 +26,22 @@ def classify_source(event: DetectedEvent, snapshot: FeatureSnapshot) -> str:
 
     high_pm = pm25_peak - event.baseline_pm25 >= HIGH_PM_EXCESS
     voc = values['voc_raw_delta']
+    voc_drop = None if voc is None else -voc
     temperature = values['temperature_delta']
     humidity = values['humidity_delta']
     co2 = values['co2_delta']
 
     if high_pm:
-        if _at_least(voc, 200) and _at_least(temperature, 1.0):
+        if _at_least(voc_drop, 200) and _at_least(temperature, 1.0):
             return 'frying'
         return 'unknown'
 
     matches = []
     if _at_least(humidity, 3.0) and _at_least(temperature, 0.5):
         matches.append('boiling')
-    if _at_least(voc, 500):
+    if _at_least(voc_drop, 500) and co2 is not None and co2 < 50:
         matches.append('cleaning')
-    if voc is not None and abs(voc) <= 100 and _at_least(co2, 150):
+    if _at_least(co2, 150):
         matches.append('occupied_room')
     return matches[0] if len(matches) == 1 else 'unknown'
 

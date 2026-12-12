@@ -61,11 +61,15 @@ python -m ml.replay
 python -m ml.replay --detect
 ```
 
-Lệnh đầu in 72 readings JSON Lines từ hai chuỗi ML-02. Lệnh có `--detect` in hai dòng của **cùng một sự kiện** trên `demo-spike`, lần lượt là `ongoing` và `closed`. `demo-stable` có 0 sự kiện. Cả hai dòng giữ `start_at=2026-11-26T01:00:48.000Z` và `detected_at=2026-11-26T01:00:50.000Z`. Khi mở, `end_at=null`. Khi đóng, `end_at=2026-11-26T01:01:09.000Z`.
+Lệnh đầu in 312 readings JSON Lines từ hai chuỗi ML-02. Lệnh có `--detect` in hai dòng của **cùng một sự kiện** trên `demo-spike`, lần lượt là `ongoing` và `closed`. `demo-stable` có 0 sự kiện. Cả hai dòng giữ `start_at=2026-11-26T01:04:00.000Z` và `detected_at=2026-11-26T01:04:02.000Z`. Khi mở, `end_at=null`. Khi đóng, `end_at=2026-11-26T01:04:21.000Z`.
 
-[Detector](detector.py) khởi tạo nền từ mẫu PM2.5 hợp lệ đầu tiên, giữ riêng trạng thái từng `node_id` và cập nhật nền bằng EMA (`α=0.02`) khi chưa có sự kiện hay chuỗi vượt ngưỡng. Ba mẫu PM2.5 hợp lệ liên tiếp thỏa `PM2.5 > nền + 15 µg/m³` mở sự kiện. `start_at` là mẫu đầu tiên của chuỗi, `detected_at` là mẫu thứ ba. Nền đứng yên khi đang theo dõi sự kiện. Mười mẫu hợp lệ liên tiếp thỏa `PM2.5 < nền + 5 µg/m³` đóng sự kiện tại mẫu thứ mười.
+[Detector](detector.py) giữ nền trung vị riêng từng node và kênh. PM2.5 giữ tối đa 300 mẫu, cần ít nhất 30 mẫu nền; 3 mẫu vượt nền hơn 15 µg/m³ mở sự kiện, 10 mẫu thấp hơn nền + 5 đóng sự kiện. CO₂ giữ 60 mẫu SCD40 mới, cần ít nhất 6 mẫu nền; 3 mẫu mới vượt nền hơn 150 ppm mở, 3 mẫu mới thấp hơn nền + 75 đóng. Nếu nhiều kênh cùng mở, ưu tiên PM2.5. VOC trigger đã có nhưng `VOC_TRIGGER_ENABLED=False`. Tạo event vẫn cần nền PM2.5, kể cả khi CO₂ kích hoạt.
 
-Chỉ mẫu có cờ `sds011=ok` và PM2.5 hữu hạn, không âm được tính. Mẫu thiếu PM2.5 hoặc có lỗi cảm biến bỏ qua bước đếm và cập nhật nền. Mọi bản ghi có giờ hợp lệ vẫn cập nhật mốc thời gian của node để mẫu đến muộn hoặc cùng giờ không ảnh hưởng detector. Khi mẫu PM2.5 hợp lệ kế tiếp cách mẫu hợp lệ trước đó hơn 30 giây, detector đóng sự kiện đang mở tại giờ của mẫu hợp lệ trước đó và lấy mẫu mới làm nền. Replay kết thúc khi đã phát hết dữ liệu. Sự kiện đang mở lúc đó giữ `end_at=null`.
+History là cửa sổ theo số mẫu (khoảng 5 phút ở nhịp chuẩn), thời gian thực có thể dài hơn nếu thiếu mẫu. Nền chỉ cập nhật khi chưa có event và kênh chưa vượt ngưỡng. `start_at` là mẫu đầu chuỗi vượt ngưỡng, `detected_at` là mẫu xác nhận.
+
+Chỉ số đo có cờ sensor `ok`, hữu hạn và đúng phạm vi được dùng. Timestamp đến muộn hoặc bằng mốc đã thấy bị bỏ qua. Gap giữa readings hơn 30 giây đóng event tại reading trước và khởi tạo state mới. Nếu kênh kích hoạt mất mẫu hơn 60 giây, một reading mới sẽ đóng event tại mẫu hợp lệ cuối của kênh. Giới hạn event là 30 phút từ `start_at`, kiểm tra khi có reading mới; timeout xóa history để học nền lại. Replay kết thúc khi đang mở thì `end_at=null`.
+
+`Scd40Guard` tạm bỏ SCD40 và SGP40 khi cờ SCD40 khác `ok`, thêm 60 giây sau reading lỗi cuối. VOC raw từ 65000 trở lên bị loại khỏi tính toán. Dữ liệu thô vẫn giữ nguyên. Sau khi xác minh firmware, rà soát việc bỏ guard và bật trigger VOC bằng đợt thử báo giả riêng.
 
 ### Giao diện bàn giao Backend
 
@@ -87,7 +91,7 @@ python -m unittest discover -s tests -p test_ml_detector.py -v
 python -m ml.replay --features
 ```
 
-Lệnh in hai snapshot JSON Lines của `demo-spike`, tại `detected_at=2026-11-26T01:00:50.000Z` và `end_at=2026-11-26T01:01:09.000Z`. Snapshot đầu có đỉnh PM2.5 là 80, chênh nền 75, độ dốc 0, thời lượng 2 giây và tỷ lệ mẫu hợp lệ 1,0. Replay ML-02 chỉ có số đo PM2.5 nên đặc trưng cần cảm biến khác trả `null`.
+Lệnh in hai snapshot JSON Lines của `demo-spike`, tại `detected_at=2026-11-26T01:04:02.000Z` và `end_at=2026-11-26T01:04:21.000Z`. Snapshot đầu có đỉnh PM2.5 là 80, chênh nền 75, độ dốc 0, thời lượng 2 giây và tỷ lệ mẫu hợp lệ 1,0. Replay ML-02 chỉ có số đo PM2.5 nên đặc trưng cần cảm biến khác trả `null`.
 
 Dùng cùng [`extract_features`](features.py) khi dựng mẫu huấn luyện và khi suy luận:
 
@@ -98,11 +102,11 @@ snapshot = extract_features(event, accepted_readings, as_of=observed_until)
 event_patch = {**event.patch_payload(), 'features': snapshot}
 ```
 
-- `event` là kết quả detector ML-03. `accepted_readings` chứa readings v1 đã chống trùng, gồm lịch sử trước sự kiện và những mẫu đã được chấp nhận tại mốc quan sát. Giữ lại tới 30 giây trước `start_at` để tính nền của VOC và SCD40. Hàm chọn đúng hộ, phòng và node của sự kiện.
+- `event` là kết quả detector ML-03. `accepted_readings` chứa readings v1 đã chống trùng. Giữ 300 giây trước `start_at` để tính nền VOC/SCD40, kèm 60 giây ngữ cảnh phục hồi guard. Backend giữ 420 giây khi chờ để có thêm khoảng xác nhận trigger, sau khi mở giữ từ 360 giây trước `start_at`. Hàm chọn đúng hộ, phòng và node của sự kiện.
 - Cửa sổ sự kiện tính cả `start_at` và `as_of`. Mẫu phải có `timestamp <= as_of` và `received_at <= as_of` nếu bản ghi có giờ nhận. Khi replay giả lập không có giờ nhận, dùng `timestamp` làm đồng hồ phát lại. Để dựng lại dự đoán realtime từ dữ liệu lịch sử, truyền cùng luồng đã lọc theo quy tắc nhận mẫu của Backend, vì lịch sử lưu cả một số mẫu realtime đã bỏ qua.
-- Nền PM2.5 lấy từ EMA đã chốt ở ML-03. Nền của từng kênh VOC, CO₂, nhiệt độ và độ ẩm lấy mẫu hợp lệ mới nhất được đo trong 30 giây trước `start_at` và đã nhận trước `start_at`. Mỗi `delta` lấy giá trị hợp lệ cuối trong sự kiện trừ nền của kênh đó. Với SCD40, dùng `scd40_sample_at` để phân biệt mẫu cũ được phát lặp với số đo mới. Thiếu mẫu hoặc nền thì giá trị liên quan là `null`.
+- Nền PM2.5 lấy từ trung vị đã chốt ở ML-03; `pm25_delta` dùng PM2.5 hợp lệ cuối trừ nền đó. Nền VOC/SCD40 là trung vị trong 300 giây trước `start_at`, chỉ dùng mẫu đã nhận trước `start_at`. `voc_raw_delta` lấy raw nhỏ nhất trong sự kiện trừ nền. CO₂, nhiệt độ và độ ẩm lấy giá trị lớn nhất trong sự kiện trừ nền tương ứng. SCD40 dùng mỗi `scd40_sample_at` một lần. Thiếu nền hoặc mẫu thì trả `null`.
 - Tính độ dốc hồi quy PM2.5 theo thời gian thực tính bằng giây. Tỷ lệ PM2.5/PM10 dùng hai đỉnh, với `null` khi thiếu đỉnh hoặc đỉnh PM10 bằng 0.
-- Slot 1 giây được neo tại `start_at`. Lấy phần nguyên của số giây từ `start_at` đến từng mẫu. Đếm mỗi slot có PM2.5 hợp lệ một lần, chia cho số slot từ 0 đến slot chứa `as_of`. Ví dụ cửa sổ dài 2 giây có 3 slot. Nếu có reading trong cửa sổ mà tất cả đều thiếu PM2.5 hợp lệ thì tỷ lệ là 0. Nếu không có reading nào, tỷ lệ là `null`.
+- Slot 1 giây neo tại `start_at`, chỉ số là `floor((offset + 0,5 giây) / 1 giây)` để chịu lệch mili giây. Số slot kỳ vọng dùng cùng phép làm tròn với `as_of` rồi cộng 1. Mỗi slot có PM2.5 hợp lệ chỉ đếm một lần. Cửa sổ 2 giây có 3 slot. Có reading nhưng toàn bộ PM2.5 lỗi thì tỷ lệ bằng 0, không có reading thì bằng `null`.
 
 `as_of` phải nằm trong cửa sổ sự kiện. Khi đóng sự kiện, dùng `as_of=end_at`. Khi gọi ở các mốc dự đoán 30/60/120 giây, caller chọn mốc từ `detected_at` theo contract. Snapshot trả đúng hai khóa `as_of` và `values` để dùng với schema v1.
 
@@ -114,15 +118,15 @@ python -m ml.replay --baseline
 
 Replay in các body JSON Lines theo tên trong [fixture luồng event](../contracts/fixtures/event_flow.json). Mỗi nhóm bắt đầu bằng `event_create_request` của một sự kiện, tiếp theo là các `prediction_create_request` ở mốc đủ thời gian, `event_patch_request` để đóng và `final_prediction_request`. `demo-stable` có 0 sự kiện. `demo-spike` chỉ có số đo bụi và trả `unknown` ở kết quả cuối. `demo-multisensor` có dữ liệu giả lập ủng hộ `frying` ở các mốc 30/60/120 giây và kết quả cuối.
 
-[`build_rule_prediction`](baseline.py) nhận event và snapshot từ ML-04. Mọi dự đoán có `method='rule'`, `model_version='rule-v1'`, `decision_status='uncertain'` và `confidence=null`. Một mốc sớm phải đúng `detected_at + window_s` và nằm trước lúc đóng. Kết quả cuối dùng `window_s=null` và `as_of=end_at`.
+[`build_rule_prediction`](baseline.py) nhận event và snapshot từ ML-04. Mọi dự đoán có `method='rule'`, `model_version='rule-v2'`, `decision_status='uncertain'` và `confidence=null`. Một mốc sớm phải đúng `detected_at + window_s` và nằm trước lúc đóng. Kết quả cuối dùng `window_s=null` và `as_of=end_at`.
 
 Baseline cần có đỉnh PM2.5 và tỷ lệ mẫu PM2.5 hợp lệ từ 0,8. Độ tăng đỉnh lấy `pm25_peak` trừ nền PM2.5 của detector. Các ngưỡng dưới đây dùng để chạy demo và cần đối chiếu với dữ liệu thật:
 
-- `frying` khi đỉnh PM2.5 tăng từ 30 µg/m³, VOC raw tăng từ 200 ticks và nhiệt độ tăng từ 1 °C.
+- `frying` khi đỉnh PM2.5 tăng từ 30 µg/m³, VOC raw giảm từ 200 ticks và nhiệt độ tăng từ 1 °C.
 - `boiling` khi đỉnh PM2.5 tăng dưới 30 µg/m³, độ ẩm tăng từ 3 điểm %RH và nhiệt độ tăng từ 0,5 °C.
-- `cleaning` khi đỉnh PM2.5 tăng dưới 30 µg/m³ và VOC raw tăng từ 500 ticks.
-- `occupied_room` khi đỉnh PM2.5 tăng dưới 30 µg/m³, CO₂ tăng từ 150 ppm và VOC raw dao động trong ±100 ticks so với nền.
+- `cleaning` khi đỉnh PM2.5 tăng dưới 30 µg/m³, VOC raw giảm từ 500 ticks, có CO₂ nền/sự kiện và CO₂ tăng dưới 50 ppm.
+- `occupied_room` khi đỉnh PM2.5 tăng dưới 30 µg/m³ và CO₂ tăng từ 150 ppm.
 
-Thiếu tín hiệu bắt buộc, thiếu độ phủ, hoặc có nhiều luật cùng khớp thì trả `unknown`. Các ca thắp hương, hương muỗi và bụi từ ngoài trời cần thêm bằng chứng để phân biệt với các ứng viên khác. Các nhãn gợi ý từ `rule-v1` dùng để thử luồng dự đoán và review.
+Thiếu tín hiệu bắt buộc, thiếu độ phủ, hoặc có nhiều luật cùng khớp thì trả `unknown`. Các ca thắp hương, hương muỗi và bụi từ ngoài trời cần thêm bằng chứng để phân biệt với các ứng viên khác. Các nhãn gợi ý từ `rule-v2` dùng để thử luồng dự đoán và review.
 
 Khi nối Backend, lấy `event_id` từ response của `POST /internal/v1/events` và truyền qua path của PATCH event và POST prediction. Caller cấp `Idempotency-Key` riêng cho từng thao tác POST và dùng lại khóa khi retry. Lệnh replay xuất body offline cho các sự kiện đã đóng.

@@ -36,7 +36,7 @@ class MLFeaturesTest(unittest.TestCase):
     def features(self, readings, as_of=2):
         return extract_features(self.event, iter(readings), as_of=timestamp(as_of))
 
-    def test_all_features_use_event_window_and_latest_valid_value_per_sensor(self):
+    def test_all_features_use_extremes_and_median_baseline_per_sensor(self):
         readings = [
             self.reading(-31, voc_raw=500, co2=400, scd40_sample_at=timestamp(-31)),
             self.reading(-5, pm25=99, pm10=999, voc_raw=1500, co2=500, temperature=-2,
@@ -52,9 +52,9 @@ class MLFeaturesTest(unittest.TestCase):
         snapshot = self.features(readings)
         self.assertEqual(snapshot, {'as_of': timestamp(2), 'values': {
             'pm25_peak': 40.0, 'pm25_delta': 30.0, 'pm25_slope': 10.0,
-            'pm10_peak': 60.0, 'pm25_pm10_ratio': 40 / 60, 'voc_raw_delta': 300.0,
-            'co2_delta': 180.0, 'temperature_delta': 5.0, 'humidity_delta': -1.0,
-            'duration_s': 2.0, 'valid_sample_ratio': 2 / 3,
+            'pm10_peak': 60.0, 'pm25_pm10_ratio': 40 / 60, 'voc_raw_delta': 800.0,
+            'co2_delta': 230.0, 'temperature_delta': 5.0, 'humidity_delta': 4.5,
+            'duration_s': 2.0, 'valid_sample_ratio': 1.0,
         }})
         self.assertEqual(self.features(reversed(readings)), snapshot)
 
@@ -65,6 +65,42 @@ class MLFeaturesTest(unittest.TestCase):
         self.assertEqual(values['pm25_peak'], 25.0)
         self.assertEqual(values['pm25_delta'], 5.0)
         self.assertAlmostEqual(values['pm25_slope'], 5 / 13)
+        delayed = self.features([
+            self.reading(2, pm25=15),
+            self.reading(1, pm25=50, received_at=timestamp(3)),
+        ], as_of=3)['values']
+        self.assertEqual(delayed['pm25_delta'], 5.0)
+
+    def test_median_uses_full_300_seconds_and_scd40_sample_is_counted_once(self):
+        readings = [self.reading(-300, voc_raw=25000, co2=600, scd40_sample_at=timestamp(-300)),
+                    self.reading(-100, voc_raw=25000, co2=600, scd40_sample_at=timestamp(-100))]
+        readings.extend(self.reading(i, voc_raw=24000, co2=900, scd40_sample_at=timestamp(-30))
+                        for i in range(-30, 0))
+        readings.extend([self.reading(0, voc_raw=23000, co2=1000, scd40_sample_at=timestamp(0)),
+                         self.reading(2, voc_raw=24900, co2=650, scd40_sample_at=timestamp(2))])
+        values = self.features(readings)['values']
+        self.assertEqual(values['voc_raw_delta'], -1000)
+        self.assertEqual(values['co2_delta'], 400)
+
+    def test_guard_ignores_failures_received_after_cutoff_and_in_other_rooms(self):
+        readings = [self.reading(-2, voc_raw=25000), self.reading(0, pm25=20, voc_raw=24000)]
+        expected = self.features(readings)
+        failure = self.reading(-1, sensor_flags={'scd40': 'error'}, received_at=timestamp(3))
+        self.assertEqual(self.features([*readings, failure]), expected)
+        failure['received_at'] = timestamp(1)
+        self.assertEqual(self.features([*readings, failure]), expected)
+        failure.pop('received_at')
+        failure['room_id'] = 'R02'
+        self.assertEqual(self.features([*readings, failure]), expected)
+
+    def test_jittered_slots_keep_coverage_and_exclude_future_readings(self):
+        readings = [self.reading(0, pm25=20)]
+        readings.extend(self.reading(i - 0.003 if i % 2 else i + 0.003, pm25=20)
+                        for i in range(1, 20))
+        values = self.features(readings, as_of=19.997)['values']
+        self.assertEqual(values['valid_sample_ratio'], 20 / 21)
+        self.assertEqual(self.features([*readings, self.reading(20, pm25=999)],
+                                       as_of=19.997)['values'], values)
 
     def test_later_measurements_and_late_arrival_cannot_change_snapshot(self):
         readings = [self.reading(-2, voc_raw=1000), self.reading(0, pm25=30, voc_raw=1200),
@@ -105,8 +141,8 @@ class MLFeaturesTest(unittest.TestCase):
 
     def test_absent_invalid_and_cross_node_measurements(self):
         readings = [
-            self.reading(-31, voc_raw=1000),
-            self.reading(-2, co2=500, scd40_sample_at=timestamp(-31)),
+            self.reading(-301, voc_raw=1000),
+            self.reading(-2, co2=500, scd40_sample_at=timestamp(-301)),
             self.reading(0, pm25=0, pm10=0, voc_raw=1200, co2=400, scd40_sample_at=timestamp(0)),
             self.reading(1, pm25=True, pm10=float('inf'), voc_raw='1500', co2=900, scd40_sample_at=timestamp(2)),
             self.reading(1.1, pm25=99, sensor_flags={'sds011': 'stale'}),
@@ -130,7 +166,7 @@ class MLFeaturesTest(unittest.TestCase):
                     self.reading(1.249, pm25=25), self.reading(1.25, pm25=None),
                     self.reading(2.25, pm25=30), self.reading(2.251, pm25=100)]
         values = extract_features(event, readings, as_of=timestamp(2.25))['values']
-        self.assertEqual(values['valid_sample_ratio'], 2 / 3)
+        self.assertEqual(values['valid_sample_ratio'], 1.0)
         self.assertEqual(values['duration_s'], 2.0)
         self.assertEqual(values['pm25_peak'], 30.0)
         self.assertEqual(extract_features(event, readings, as_of=timestamp(0.25))['values']['valid_sample_ratio'], 1.0)
@@ -159,10 +195,10 @@ class MLFeaturesTest(unittest.TestCase):
         validator = Draft202012Validator({**schema, '$ref': '#/$defs/featureSnapshot'})
         for snapshot in (first, final, self.features([self.reading(1)])):
             validator.validate(snapshot)
-        self.assertEqual(first['as_of'], '2026-11-26T01:00:50.000Z')
+        self.assertEqual(first['as_of'], '2026-11-26T01:04:02.000Z')
         self.assertEqual(first['values']['duration_s'], 2.0)
         self.assertEqual(first['values']['pm25_delta'], 75.0)
-        self.assertEqual(final['as_of'], '2026-11-26T01:01:09.000Z')
+        self.assertEqual(final['as_of'], '2026-11-26T01:04:21.000Z')
         self.assertEqual(final['values']['duration_s'], 21.0)
         self.assertEqual(final['values']['pm25_delta'], 0.0)
 
