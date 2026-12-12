@@ -402,7 +402,7 @@ class TestReplayDemo(unittest.TestCase):
                     'Lúc đó trong phòng đang có hoạt động gì?',
                 ],
             )
-            self.assertEqual(len(llm_calls), 8)
+            self.assertEqual(len(llm_calls), 7)
 
             # Weekly report + R1 recommender covers all 3 detected source labels!
             reports = calculate_weekly_reports(

@@ -9,6 +9,7 @@ multi-source weekly reports end-to-end.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -36,11 +37,13 @@ class _ScenarioSpec:
 @dataclass(frozen=True)
 class _PhaseWindow:
     start_s: int
-    pm_end_s: int
+    ramp_s: int
+    peak_end_s: int
+    decay_end_s: int
     gas_end_s: int
-    pm: tuple[float, float]
-    voc: int
-    scd: tuple[float, float, float]
+    pm_delta: tuple[float, float]
+    voc_delta: int
+    scd_delta: tuple[float, float, float]
 
 
 _SCENARIO_SPECS: dict[str, _ScenarioSpec] = {
@@ -58,20 +61,47 @@ _SCENARIO_SPECS: dict[str, _ScenarioSpec] = {
     ),
 }
 
-# Grounded on real pilot-2026-12-09.db baseline (15:59..16:07 UTC, N01/H01/R01):
-# - Event 1 (15..74s): occupied_room (real CO2 peak 720->1520 ppm + moderate PM2.5 +20).
-# - Event 2 (90..154s): frying (high PM2.5 +56.5, VOC -380, temp +1.8 C).
-# - Event 3 (170..234s): unknown/ambiguous fine-smoke case (high PM2.5/PM10=0.94, mild VOC -160,
+# Grounded on real pilot-2026-12-09.db baseline (15:59..16:07 UTC, N01/H01/R01) with smooth
+# ramp -> noisy plateau -> exponential decay curves:
+# - Event 1 (15..73s): occupied_room (real CO2 peak 720->1520 ppm + moderate PM2.5 +21).
+# - Event 2 (90..153s): frying (high PM2.5 +57, VOC -380, temp +1.8 C).
+# - Event 3 (170..233s): unknown/ambiguous fine-smoke case (PM2.5/PM10≈0.93, mild VOC -160,
 #   flat temp +0.2 C -> ML rule returns 'unknown'/'uncertain' -> LLM reviews & asks user).
 _PILOT_DEMO_TOTAL_S = 250
 _PILOT_BASE_PM = (25.5, 37.5)
 _PILOT_BASE_VOC = 31670
 _PILOT_BASE_SCD = (720.0, 27.3, 86.2)
 _PILOT_PHASES: tuple[_PhaseWindow, ...] = (
-    _PhaseWindow(15, 65, 75, (45.5, 56.0), 31710, (1520.0, 27.5, 87.2)),
-    _PhaseWindow(90, 145, 155, (82.0, 98.0), 31290, (810.0, 29.1, 87.5)),
-    _PhaseWindow(170, 225, 235, (74.0, 79.0), 31510, (740.0, 27.5, 86.0)),
+    _PhaseWindow(15, 10, 55, 64, 75, (21.0, 20.5), 40, (800.0, 0.2, 1.0)),
+    _PhaseWindow(90, 15, 138, 147, 157, (57.0, 61.0), -380, (90.0, 1.8, 1.3)),
+    _PhaseWindow(170, 15, 218, 227, 237, (49.0, 42.0), -160, (20.0, 0.2, -0.2)),
 )
+
+
+def _pm_envelope(seq: int, phase: _PhaseWindow) -> float:
+    """Smooth rise (crossing start threshold immediately) -> plateau -> exponential decay."""
+    if seq < phase.start_s or seq >= phase.decay_end_s:
+        return 0.0
+    if seq < phase.start_s + phase.ramp_s:
+        frac = (seq - phase.start_s) / max(1, phase.ramp_s)
+        return 0.80 + 0.20 * math.sin(frac * math.pi / 2)
+    if seq < phase.peak_end_s:
+        return 1.0
+    decay_frac = (seq - phase.peak_end_s) / max(1, phase.decay_end_s - phase.peak_end_s)
+    return math.exp(-3.2 * decay_frac)
+
+
+def _gas_envelope(sec: int, phase: _PhaseWindow) -> float:
+    """Slower gas/thermal rise and gentler decay lingering until event close."""
+    if sec < phase.start_s or sec >= phase.gas_end_s:
+        return 0.0
+    if sec < phase.start_s + phase.ramp_s:
+        frac = (sec - phase.start_s) / max(1, phase.ramp_s)
+        return 0.65 + 0.35 * frac
+    if sec < phase.peak_end_s:
+        return 1.0
+    tail_frac = (sec - phase.peak_end_s) / max(1, phase.gas_end_s - phase.peak_end_s)
+    return max(0.75, 1.0 - 0.25 * tail_frac)
 
 
 def _build_validated_packet(
@@ -125,16 +155,34 @@ def _build_pilot_demo(
     for seq in range(_PILOT_DEMO_TOTAL_S):
         ts = base_utc + timedelta(seconds=seq)
         scd_sec = (seq // 5) * 5
-        pm = _PILOT_BASE_PM
-        voc = _PILOT_BASE_VOC
-        scd = _PILOT_BASE_SCD
+        # Small deterministic micro-jitter matching real SDS011/SGP40/SCD40 sensor noise.
+        pm_j = 0.25 * math.sin(seq * 0.7)
+        voc_j = round(6 * math.sin(seq * 0.45))
+        scd_j = 2.5 * math.sin(scd_sec * 0.2)
+
+        pm25 = _PILOT_BASE_PM[0] + pm_j
+        pm10 = _PILOT_BASE_PM[1] + 1.4 * pm_j
+        voc = _PILOT_BASE_VOC + voc_j
+        co2 = _PILOT_BASE_SCD[0] + scd_j
+        temp = _PILOT_BASE_SCD[1]
+        hum = _PILOT_BASE_SCD[2]
+
         for phase in _PILOT_PHASES:
-            if phase.start_s <= seq < phase.pm_end_s:
-                pm = phase.pm
-            if phase.start_s <= seq < phase.gas_end_s:
-                voc = phase.voc
-            if phase.start_s <= scd_sec < phase.gas_end_s:
-                scd = phase.scd
+            pm_k = _pm_envelope(seq, phase)
+            if pm_k > 0.0:
+                pm25 += phase.pm_delta[0] * pm_k
+                pm10 += phase.pm_delta[1] * pm_k
+            gas_k = _gas_envelope(seq, phase)
+            if gas_k > 0.0:
+                voc += round(phase.voc_delta * gas_k)
+            scd_k = _gas_envelope(scd_sec, phase)
+            if scd_k > 0.0:
+                co2 += phase.scd_delta[0] * scd_k
+                temp += phase.scd_delta[1] * scd_k
+                hum += phase.scd_delta[2] * scd_k
+
+        pm25_r = round(pm25, 1)
+        pm10_r = round(max(pm10, pm25_r + 1.5), 1)
         readings.append(
             _build_validated_packet(
                 home_id=home_id,
@@ -143,9 +191,9 @@ def _build_pilot_demo(
                 boot_id=boot_id,
                 seq=seq,
                 ts=ts,
-                pm=pm,
-                voc_raw=voc,
-                scd=scd,
+                pm=(pm25_r, pm10_r),
+                voc_raw=max(0, min(65535, int(voc))),
+                scd=(round(co2, 1), round(temp, 2), round(max(0.0, min(100.0, hum)), 2)),
                 scd_ts=base_utc + timedelta(seconds=scd_sec),
             )
         )
