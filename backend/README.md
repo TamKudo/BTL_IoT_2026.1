@@ -4,6 +4,7 @@
 >
 > **Tài liệu API đầy đủ (15/15 endpoint v1):** [docs/tai_lieu_api/README.md](../docs/tai_lieu_api/README.md)
 > **Định dạng Export Dataset cho ML (M1/M3A/M4):** [docs/EXPORT_FORMAT.md](../docs/EXPORT_FORMAT.md)
+> **Kịch bản demo theo từng terminal:** [DEMO_RUNBOOK.md](../docs/DEMO_RUNBOOK.md)
 > **Kiến trúc & CSDL (8 + 1 bảng):** [BACKEND_ARCHITECTURE.md](../docs/BACKEND_ARCHITECTURE.md) · [DATABASE_SCHEMA.md](../docs/DATABASE_SCHEMA.md)
 
 ---
@@ -140,7 +141,7 @@ python -m uvicorn backend.app.api.main:create_app --factory --host 127.0.0.1 --p
 - **Bật điều phối ML realtime (`ML_PIPELINE_MODE` trong `.env`):**
   - `off` *(mặc định)*: tắt điều phối ML tự động khi nhận MQTT.
   - `rule`: tự động gắn pipeline của Thành (`ml.detector.PM25Detector` + `ml.features.extract_features` + `ml.baseline.build_rule_prediction`) qua `ThanhMlPipelineAdapter` vào hàng đợi nền không chặn MQTT; tự tạo sự kiện, dự đoán mốc `30s/60s/120s/final` và tự gọi LLM review khi `decision_status = 'uncertain'`. Nếu nhánh hiện tại chưa có đủ module `ml/` thì tự tắt an toàn (không làm sập server).
-  - `model`: tự động tải `ml.pipeline.create_pipeline()` khi Thành hoàn thiện mô hình RF/XGB (tự fallback an toàn nếu chưa có).
+  - `model`: tải `ml.pipeline.create_pipeline()` và artifact RF realtime từ `ML_MODEL_PATH`; kiểm tra hash/revision/dependency trước khi nạp. Artifact hợp lệ phải được chuẩn bị trước theo ML09.
 - **Bật LLM Review cục bộ (`LLM_REVIEW_MODE` trong `.env`):**
   - `off` *(mặc định)*: chưa gắn reviewer, `POST /internal/v1/llm/review` trả `503 SERVICE_UNAVAILABLE` và giữ nguyên ML gốc.
   - `mock`: tự động gắn `llm.mock_reviewer.mock_review` của Phúc vào `app.state.llm_reviewer` (timeout `LLM_TIMEOUT_S=10` giây, ẩn danh hóa trước khi gọi).
@@ -162,22 +163,22 @@ python -m backend.scripts.mqtt_publish_fixtures --send-lwt
 ```
 
 ### Bước 4 — Phát lại kịch bản demo & dự phòng bảo vệ (`replay_demo.py`, M3B/M5/M6)
-Cần bật sẵn **Mosquitto (Mục 2)** và **Backend (Bước 2)** *(đặt `ML_PIPELINE_MODE=rule` và `LLM_REVIEW_MODE=mock` hoặc `real` kèm `OPENAI_API_KEY` trong `.env`)* trước khi phát lại:
+Cần bật sẵn **Mosquitto (Mục 2)** và **Backend (Bước 2)** *(dùng `ML_PIPELINE_MODE=model` với artifact ML09, hoặc `rule` cho baseline; `LLM_REVIEW_MODE=mock` hoặc `real` khi có key)* trước khi phát lại:
 
 ```powershell
-# Kịch bản tổng hợp 3 sự kiện từ nền pilot thật (occupied_room -> frying -> unknown mơ hồ gọi LLM, 250s; 5x ≈ 50s):
-python -m backend.scripts.replay_demo --scenario pilot_demo --speed 5 --send-lwt
+# Kịch bản tổng hợp 3 sự kiện (250s):
+python -m backend.scripts.replay_demo --scenario pilot_demo --speed 1 --send-lwt
 
 # Kiểm tra các sự kiện ML & kết quả LLM review sau khi phát lại xong:
 curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v1/events?home_id=H01&limit=5"
 # Xem chi tiết 1 sự kiện cụ thể (gồm đầy đủ dự đoán ML gốc và bản ghi LLM review):
 curl.exe -s -H "Authorization: Bearer dev-home-h01" "http://127.0.0.1:8000/api/v1/events/<event_id>"
 
-# Các kịch bản có sẵn khác (frying 200s ≈ 40s ở 5x; occupied_room 130s ≈ 26s ở 5x):
-python -m backend.scripts.replay_demo --scenario frying --speed 5 --send-lwt
-python -m backend.scripts.replay_demo --scenario occupied_room --speed 5 --send-lwt
+# Các kịch bản khác (frying 200s; occupied_room 130s):
+python -m backend.scripts.replay_demo --scenario frying --speed 1 --send-lwt
+python -m backend.scripts.replay_demo --scenario occupied_room --speed 1 --send-lwt
 
-# Phát lại từ bản export thật (readings.jsonl) hoặc cắt 1 đoạn trực tiếp từ SQLite DB đã thu:
+# Phát lại export/DB để xem ingest; tua nhanh không chứng minh dự đoán sớm:
 python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
 python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --from 2026-12-09T16:03:00Z --to 2026-12-09T16:07:30Z --speed 5
 
