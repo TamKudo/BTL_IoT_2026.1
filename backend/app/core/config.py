@@ -53,6 +53,7 @@ class Settings:
     mqtt_keepalive_s: int = 60
     online_timeout_s: int = 30
     ml_pipeline_mode: str = 'off'
+    ml_model_path: str = 'local/ml09/synthetic-h01-v0.3-rf-realtime-v1'
     llm_review_mode: str = 'off'
     llm_timeout_s: float = 10.0
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
@@ -173,6 +174,7 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         mqtt_keepalive_s=mqtt_keepalive_s,
         online_timeout_s=online_timeout,
         ml_pipeline_mode=ml_pipeline_mode,
+        ml_model_path=merged.get('ML_MODEL_PATH', 'local/ml09/synthetic-h01-v0.3-rf-realtime-v1'),
         llm_review_mode=llm_review_mode,
         llm_timeout_s=llm_timeout,
         cors_origins=cors_origins,

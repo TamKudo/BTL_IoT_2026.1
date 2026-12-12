@@ -235,7 +235,8 @@ train ở một số lớp, nhất là boiling/cleaning và occupied_room tại 
 Chưa hiệu chỉnh xác suất hoặc chọn ngưỡng chấp nhận. Không so trực tiếp F1
 ML-07 và ML-08: ML-07 dùng 34 event phát hiện ở cuối; ML-08 dùng đủ 42 phiên
 nhãn và dữ liệu tới mốc sớm. LOHO/ablation là các phép thử riêng, không dùng
-tuning trên test chính. Kết nối classifier vào backend thuộc ML-09.
+tuning trên test chính. Classifier realtime đã được nối trong
+[ML-09](ML09_RESULTS.md), dùng artifact riêng theo đồng hồ `detected_at`.
 
 Đã kiểm thử: giữ đủ mẫu số khi bỏ sót; tách unknown/chưa dự đoán; mốc nhãn;
 độ trễ có giờ nhận; đóng event; báo giả trên nền đã xác nhận; ghép một-một;

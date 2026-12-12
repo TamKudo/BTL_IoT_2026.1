@@ -138,7 +138,7 @@ thời lượng/đỉnh toàn event, vì vậy kết quả này không đại di
 ML-08 đã có [báo cáo riêng](ML08_RESULTS.md) trên cùng v0.3: đánh giá mốc
 30/60/120 giây theo nhãn thật, độ trễ, unknown/chưa dự đoán, báo giả/bỏ sót và
 ablation đặc trưng. Cần thêm dữ liệu thật và nhiều hộ để xác minh khả năng tổng
-quát hóa. ML-09 sẽ nối classifier với backend. XGBoost là phần tùy chọn chưa
+quát hóa. [ML-09](ML09_RESULTS.md) đã nối classifier với backend. XGBoost là phần tùy chọn chưa
 thực hiện ở chặng này.
 
 ## Kiểm tra đã thực hiện

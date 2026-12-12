@@ -265,3 +265,31 @@ phân bố lớp, độ trễ và giới hạn dữ liệu synthetic một hộ.
 ```powershell
 python -m unittest discover -s tests -p test_ml_evaluate.py -v
 ```
+
+## ML-09 · RF realtime → backend → dashboard
+
+[`runtime_model.py`](runtime_model.py) huấn luyện artifact `rf-realtime-v1` từ
+đúng tập train đã khóa của v0.3, dùng snapshot theo `detected_at + window_s`,
+giống backend realtime. Các model ML-08 dùng đồng hồ nhãn thật được giữ để đánh
+giá; không dùng chúng thay trực tiếp cho artifact realtime.
+
+```powershell
+python -m ml.runtime_model --input local/ml06/synthetic-h01-v0.3 --export exports/synthetic-h01-v0.3 --out local/ml09/synthetic-h01-v0.3-rf-realtime-v1
+```
+
+[`pipeline.create_pipeline(model_path=...)`](pipeline.py) nạp artifact đã kiểm
+tra hash, revision đặc trưng và dependency, rồi ghép detector ML-03, extractor
+ML-04 và RF vào `ThanhMlPipelineAdapter`. Giữ một instance cho luồng MQTT; gọi
+`pipeline.process_reading(reading_dict)` với reading đã xác thực, chống trùng,
+giữ `received_at`. Kết quả theo giao diện `MlStepResult` hiện có của backend.
+
+RF trả `method='rf'`, `model_version='rf-realtime-v1'`, `confidence=null`,
+`decision_status='uncertain'`. Thiếu mô hình ở mốc đó hoặc thiếu độ phủ PM2.5
+(dưới 0,8) trả `unknown`. Không dùng xác suất RF chưa hiệu chỉnh làm confidence.
+Backend lưu RF gốc và lượt LLM review riêng, dashboard vẫn hiển thị null đúng
+quy ước. Xem [kết quả và cách chạy ML09](ML09_RESULTS.md).
+
+Orchestrator hiện giữ giờ nhận và không tạo dự đoán ở mốc xảy ra trước khi event
+được phát hiện tại backend. Mẫu nhận sau `as_of` không được tính vào snapshot.
+Replay lịch sử/tăng tốc không được coi như dữ liệu đã sẵn có ở các mốc quá khứ;
+để kiểm chứng nhận diện sớm trực tiếp, dùng `replay_demo --speed 1`.

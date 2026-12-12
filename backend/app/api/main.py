@@ -107,7 +107,8 @@ def create_app(
         llm_reviewer if llm_reviewer is not None else resolve_llm_reviewer(resolved_settings.llm_review_mode)
     )
     resolved_ml_pipeline = (
-        ml_pipeline if ml_pipeline is not None else resolve_ml_pipeline(resolved_settings.ml_pipeline_mode)
+        ml_pipeline if ml_pipeline is not None else resolve_ml_pipeline(
+            resolved_settings.ml_pipeline_mode, model_path=resolved_settings.ml_model_path)
     )
     resolved_orchestrator = (
         RealtimeMlOrchestrator(
