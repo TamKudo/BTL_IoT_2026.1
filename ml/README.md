@@ -220,3 +220,48 @@ Các số này không chứng minh độ chính xác trên dữ liệu thu thậ
 ```powershell
 python -m unittest discover -s tests -p test_ml_train.py -v
 ```
+
+## ML-08 · Đánh giá nhận diện sớm
+
+Chạy bằng Python có dependency backend và các gói trong `ml/requirements.txt`:
+
+```powershell
+python -m ml.evaluate --input local/ml06/synthetic-h01-v0.3 --export exports/synthetic-h01-v0.3 --out local/ml08/synthetic-h01-v0.3-rf-early-v1-r2
+```
+
+[`evaluate.py`](evaluate.py) đối chiếu hash của dataset và export trước khi đọc
+nhãn. Mốc 30/60/120 giây tính từ `label.start_at`; snapshot ML-04 chỉ chứa dữ liệu
+có sẵn đến `as_of`. Mỗi mốc huấn luyện một RF `rf-early-v1` riêng bằng snapshot
+train tại đúng mốc đó. Không dùng model cuối sự kiện của ML-07 cho dự đoán sớm.
+
+Tập đánh giá chính chứa **đủ 42 phiên nhãn nguồn test**, 6 phiên/lớp, kể cả 8 phiên
+chưa ghép event. Macro-F1 trung bình trên đủ 7 lớp; `unknown` và chưa có dự đoán
+đều tính vào lỗi ở lớp thật. Báo cáo tách tỷ lệ hai trường hợp này, đồng thời ghi
+F1 trên các ca có dự đoán để đối chiếu. Không có snapshot khi chưa phát hiện,
+event đã đóng hoặc event không đủ điều kiện ghép nhãn. Không mang dự đoán cuối
+event đã đóng sang mốc sau.
+
+Artifact gồm `report.json` (từng mốc/lớp/hộ, ma trận 7 × 9, audit detector,
+ablation, LOHO, hash/code/dependency), `test_predictions.jsonl` (126 dòng đánh giá
+chính) và `model.joblib` (pipeline theo mốc/biến thể). Record đánh giá dùng đồng hồ
+nhãn thật và giá trị nội bộ `no_prediction`; đây là dữ liệu offline, không phải
+payload `predictionCreate` để gửi vào API realtime.
+
+Audit detector ghép một-một các khoảng cùng hộ/phòng theo thứ tự bắt đầu nhãn,
+chọn event chưa ghép có `detected_at` gần giờ bắt đầu nhãn nhất. Độ trễ giữ dấu,
+có cả độ trễ theo `detected_at` và giờ event sẵn có tại backend. Báo giả chỉ đếm
+trong phiên nền đã xác nhận; event chưa có nhãn hoặc nhãn mơ hồ được ghi riêng.
+
+Ablation bỏ từng nhóm đặc trưng PM/VOC/SCD40 khi fit classifier; giữ detector và
+khóa train/test như cũ. Đây chưa phải thử nghiệm tắt cảm biến ở toàn bộ pipeline.
+Nếu có ít nhất hai hộ, CLI chạy thêm các fold giữ lại từng hộ, fit lại bằng các hộ
+còn lại và báo cáo lớp thiếu. Với v0.3 chỉ có H01, LOHO được ghi `skipped`.
+
+Kết quả RF hiện hành: macro-F1 **0,3078 / 0,5113 / 0,5464** tại 30/60/120 giây.
+Detector ghép được 34/42 phiên test, bỏ sót 8 phiên; không ghi nhận báo giả trong
+6 phiên nền test. Xem [báo cáo ML-08](ML08_RESULTS.md) để đọc đầy đủ số liệu,
+phân bố lớp, độ trễ và giới hạn dữ liệu synthetic một hộ.
+
+```powershell
+python -m unittest discover -s tests -p test_ml_evaluate.py -v
+```

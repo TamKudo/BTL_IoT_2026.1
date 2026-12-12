@@ -135,9 +135,11 @@ hợp lệ; 30 phiên nhãn nguồn chưa ghép event nằm ngoài mẫu tính m
 nên metric không phản ánh bỏ sót hoặc báo giả của detector. Snapshot cuối có thể dùng
 thời lượng/đỉnh toàn event, vì vậy kết quả này không đại diện nhận diện sớm.
 
-ML-08 sẽ đánh giá mốc 30/60/120 giây theo nhãn thật, độ trễ, unknown/chưa dự đoán,
-báo giả/bỏ sót; cần thêm dữ liệu thật để đánh giá theo hộ và ablation. ML-09 sẽ
-nối classifier với backend. XGBoost là phần tùy chọn chưa thực hiện ở chặng này.
+ML-08 đã có [báo cáo riêng](ML08_RESULTS.md) trên cùng v0.3: đánh giá mốc
+30/60/120 giây theo nhãn thật, độ trễ, unknown/chưa dự đoán, báo giả/bỏ sót và
+ablation đặc trưng. Cần thêm dữ liệu thật và nhiều hộ để xác minh khả năng tổng
+quát hóa. ML-09 sẽ nối classifier với backend. XGBoost là phần tùy chọn chưa
+thực hiện ở chặng này.
 
 ## Kiểm tra đã thực hiện
 
