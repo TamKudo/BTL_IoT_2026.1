@@ -111,6 +111,13 @@ class TestBotFollowUpConfirmations(unittest.TestCase):
         self.assertEqual(classify_question('Lúc đó có bao nhiêu người trong phòng?', 'occupied_room'), 'occupancy')
         self.assertEqual(classify_question('Lúc đó có ai đang chiên xào không?', 'frying'), 'yes_no')
         self.assertEqual(classify_question('Lúc đó trong phòng đang có hoạt động gì?', 'unknown'), 'source')
+        self.assertEqual(
+            classify_question('Có thêm thông tin gì về tình huống xảy ra không?', 'occupied_room'), 'source'
+        )
+        self.assertEqual(
+            classify_question('Người dùng có thể cung cấp thêm thông tin về ngữ cảnh không?', 'frying'), 'source'
+        )
+        self.assertEqual(classify_question('Bạn có biết có ai trong phòng không?', 'unknown'), 'source')
 
     def test_dispatch_range_answer_and_multi_member_conflict(self) -> None:
         llm_id = self.seed_ids['prediction_llm_id']
@@ -216,6 +223,48 @@ class TestBotFollowUpConfirmations(unittest.TestCase):
         self.assertEqual(poller.poll_once(), 0)
         self.assertEqual(poller.poll_once(), 0)
         self.assertEqual(ticks[0], 2)
+
+    def test_dispatch_sends_questions_in_chronological_ascending_order(self) -> None:
+        self.api.submit_prediction_confirmation(self.seed_ids['prediction_llm_id'], answer='1-3')
+
+        def _make_timed_question(start_at: str, detected_at: str, as_of: str, question: str) -> str:
+            ev_req = copy.deepcopy(EVENT_FX['event_create_request'])
+            ev_req['start_at'] = start_at
+            ev_req['detected_at'] = detected_at
+            ev_id = self.client.post('/internal/v1/events', headers=self.svc_hdr, json=ev_req).json()['event_id']
+            ml_req = copy.deepcopy(EVENT_FX['prediction_create_request'])
+            ml_req['as_of'] = as_of
+            ml_req['features']['as_of'] = as_of
+            ml_req['source_label'] = 'frying'
+            ml_id = self.client.post(
+                f'/internal/v1/events/{ev_id}/predictions', headers=self.svc_hdr, json=ml_req
+            ).json()['prediction_id']
+            llm_req = copy.deepcopy(EVENT_FX['llm_prediction_request'])
+            llm_req['as_of'] = as_of
+            llm_req['features']['as_of'] = as_of
+            llm_req['review_of_prediction_id'] = ml_id
+            llm_req['follow_up_question'] = question
+            return self.client.post(
+                f'/internal/v1/events/{ev_id}/predictions', headers=self.svc_hdr, json=llm_req
+            ).json()['prediction_id']
+
+        # Create events out of order (newer first, older second) to ensure ascending sort by as_of.
+        _make_timed_question(
+            '2026-12-14T14:20:00.000Z', '2026-12-14T14:20:03.000Z', '2026-12-14T14:20:33.000Z', 'Câu hỏi thứ hai?'
+        )
+        _make_timed_question(
+            '2026-12-14T14:10:00.000Z', '2026-12-14T14:10:03.000Z', '2026-12-14T14:10:33.000Z', 'Câu hỏi thứ nhất?'
+        )
+        _make_timed_question(
+            '2026-12-14T14:30:00.000Z', '2026-12-14T14:30:03.000Z', '2026-12-14T14:30:33.000Z', 'Câu hỏi thứ ba?'
+        )
+
+        self.router.dispatch_pending_followups()
+        msgs_for_9001 = [m['text'] for m in self.tg.sent if m['chat_id'] == '9001']
+        self.assertEqual(len(msgs_for_9001), 3)
+        self.assertIn('Câu hỏi thứ nhất?', msgs_for_9001[0])
+        self.assertIn('Câu hỏi thứ hai?', msgs_for_9001[1])
+        self.assertIn('Câu hỏi thứ ba?', msgs_for_9001[2])
 
 
 if __name__ == '__main__':

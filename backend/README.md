@@ -217,7 +217,51 @@ python -m backend.bot.main
 
 ---
 
-## 5. Mẫu Request & Response `GET /api/v1/readings` (Bàn giao M1)
+## 5. Chạy & nạp Firmware ESP32 (`firmware/`, SDS011 + SGP40 + SCD40)
+
+Chạy trong thư mục `firmware/` trên Windows PowerShell *(đổi `COM4` thành cổng thực tế trong Device Manager; nếu `pio` chưa có trong PATH thì thay `pio` bằng `& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"`)*:
+
+### Chạy không cần build lại
+- **Chạy ngay không cần lệnh:** ESP32 tự chạy firmware đã nạp sẵn trong flash ngay khi cấp nguồn (cắm USB laptop hoặc sạc 5V ổn định).
+- **Chỉ mở Serial Monitor xem log** *(không build, không nạp lại)*:
+  ```powershell
+  cd firmware
+  pio device monitor -p COM4 -b 115200
+  ```
+- **Chỉ nạp lại bản đã build sẵn mà không biên dịch lại:**
+  ```powershell
+  cd firmware
+  pio run -e sensor-node -t nobuild -t upload --upload-port COM4
+  ```
+
+### Build & nạp lại (khi mới sửa `firmware/src/config.h` hoặc cập nhật code)
+Đóng Serial Monitor trước khi upload:
+
+```powershell
+cd firmware
+
+# Build + nạp + mở luôn Serial Monitor trong 1 lệnh:
+pio run -e sensor-node -t upload -t monitor --upload-port COM4 --monitor-port COM4
+
+# Hoặc chạy tách từng bước:
+pio run -e sensor-node
+pio run -e sensor-node -t upload --upload-port COM4
+pio device monitor -p COM4 -b 115200
+```
+
+> **Lưu ý khi nối ESP32 thật vào Mosquitto trên Windows:**
+> - Điền Wi-Fi **2.4 GHz** (có Internet để ESP32 đồng bộ giờ NTP `time_synced: true`) và IP LAN hiện tại của laptop (`ipconfig`) vào `firmware/src/config.h`; trong `.env` của Backend vẫn giữ `MQTT_HOST=127.0.0.1`.
+> - Nếu ESP32 dừng ở `MQTT connecting`, mở PowerShell quyền **Administrator** để tắt service ngầm, xóa rule chặn cũ (nếu có) và mở cổng `1883`:
+>   ```powershell
+>   net stop mosquitto
+>   sc.exe config mosquitto start= demand
+>   netsh advfirewall firewall delete rule name="mosquitto" dir=in
+>   netsh advfirewall firewall add rule name="Mosquitto MQTT 1883" dir=in action=allow protocol=TCP localport=1883
+>   ```
+
+---
+
+## 6. Mẫu Request & Response `GET /api/v1/readings` (Bàn giao M1)
 
 ### Request thử nghiệm (PowerShell)
 
@@ -293,6 +337,7 @@ Ví dụ bên dưới gồm **1 mẫu đầy đủ** (`seq: 120`) và **1 mẫu 
 
 ---
 
+<<<<<<< Updated upstream
 ## 6. Sinh dataset giả lập v0.3 cho ML
 
 [`build_synthetic_pilot_dataset.py`](scripts/build_synthetic_pilot_dataset.py) dùng
@@ -320,6 +365,8 @@ trong thư mục đích. Không cần DB pilot hoặc sklearn để sinh dữ li
 cũ `--source-db`, `--work-db`, `--version`, `--days`, `--seed` không còn áp dụng;
 cấu hình v0.3 được giữ cố định theo script nhóm cung cấp.
 
+=======
+>>>>>>> Stashed changes
 ## 7. Chạy kiểm thử tự động
 
 ```powershell

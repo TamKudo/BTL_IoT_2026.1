@@ -25,6 +25,14 @@ MAIN_EMISSION_SOURCES: tuple[str, ...] = (
     'unknown',
 )
 _YES_NO_CANDIDATES = frozenset({'incense', 'frying', 'boiling', 'mosquito_incense', 'cleaning', 'outdoor_inflow'})
+_GENERIC_SOURCE_PHRASES: tuple[str, ...] = (
+    'hoạt động gì',
+    'nguồn nào',
+    'thông tin',
+    'ngữ cảnh',
+    'tình huống',
+    'đang làm gì',
+)
 _RANGE_OPTIONS: tuple[tuple[str, str], ...] = (
     ('1-3', '1–3 người'),
     ('4-6', '4–6 người'),
@@ -51,7 +59,9 @@ def classify_question(question: str, ml_candidate: str | None = None) -> Questio
     lowered = question.strip().lower()
     if 'bao nhiêu người' in lowered or 'số người' in lowered or (ml_candidate == 'occupied_room' and 'người' in lowered):
         return 'occupancy'
-    if 'hoạt động gì' in lowered or 'nguồn nào' in lowered:
+    if any(phrase in lowered for phrase in _GENERIC_SOURCE_PHRASES):
+        return 'source'
+    if ml_candidate in {None, 'unknown', 'mixed'}:
         return 'source'
     if lowered.endswith(('không?', 'không', 'chưa?', 'chưa')) or ml_candidate in _YES_NO_CANDIDATES:
         return 'yes_no'
@@ -197,7 +207,7 @@ class FollowUpTracker:
     def find_unanswered_for_room(self, home_id: str, room_id: str, *, include_notified: bool = False) -> list[PendingQuestion]:
         events = self._api.list_events(home_id=home_id, room_id=room_id, limit=10)
         found: list[PendingQuestion] = []
-        for summary in events:
+        for summary in reversed(events):
             event_id = summary.get('event_id')
             if not event_id:
                 continue
@@ -231,6 +241,7 @@ class FollowUpTracker:
                 )
                 self.pending[pred_id] = item
                 found.append(item)
+        found.sort(key=lambda item: (item.as_of, item.prediction_id))
         return found
 
     def dispatch_all(self, send_fn: Any) -> int:

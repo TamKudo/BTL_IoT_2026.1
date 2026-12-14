@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import time
 import types
@@ -126,13 +127,16 @@ class TestLlmWiringAndConfig(unittest.TestCase):
             self.assertEqual(body['source_label'], 'unknown')
             self.assertEqual(body['follow_up_question'], 'Lúc đó có bao nhiêu người trong phòng?')
 
-        # 3. mode='real' (without llm/reviewer.py) -> app still boots and returns 503 cleanly.
+        # 3. mode='real' (without OPENAI_API_KEY) -> app still boots and returns 503 cleanly.
         s_real = Settings(
             quarantine_log_path=str(Path(self._tmp.name) / 'q.jsonl'),
             llm_review_mode='real',
             api_tokens=self.base_tokens,
         )
-        with TestClient(create_app(s_real, self.db), raise_server_exceptions=False) as client:
+        with (
+            patch.dict(os.environ, {'OPENAI_API_KEY': ''}),
+            TestClient(create_app(s_real, self.db), raise_server_exceptions=False) as client,
+        ):
             res = client.post('/internal/v1/llm/review', headers=self.svc_hdr, json=self._review_request())
             self.assertEqual(res.status_code, 503)
 
