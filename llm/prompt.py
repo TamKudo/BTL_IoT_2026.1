@@ -47,10 +47,14 @@ FEATURE_GUIDE = {
     'pm25_slope': 'độ dốc PM2.5 theo thời gian (µg/m³/giây)',
     'pm10_peak': 'đỉnh PM10 trong cửa sổ (µg/m³)',
     'pm25_pm10_ratio': 'tỷ lệ đỉnh PM2.5 trên đỉnh PM10',
-    'voc_raw_delta': 'thay đổi VOC raw so với nền (ticks của SGP40, không phải ppb)',
-    'co2_delta': 'thay đổi CO2 so với nền (ppm)',
-    'temperature_delta': 'thay đổi nhiệt độ so với nền (°C)',
-    'humidity_delta': 'thay đổi độ ẩm so với nền (%RH)',
+    'voc_raw_delta': (
+        'min VOC raw hợp lệ trong cửa sổ trừ trung vị nền 300 giây trước start_at '
+        '(ticks của SGP40, không phải ppb); raw giảm khi VOC tăng, nên delta âm là VOC tăng '
+        '(ví dụ -380 ticks), không phải VOC giảm'
+    ),
+    'co2_delta': 'max CO2 hợp lệ trong cửa sổ trừ trung vị nền 300 giây trước start_at (ppm)',
+    'temperature_delta': 'max nhiệt độ hợp lệ trong cửa sổ trừ trung vị nền 300 giây trước start_at (°C)',
+    'humidity_delta': 'max độ ẩm hợp lệ trong cửa sổ trừ trung vị nền 300 giây trước start_at (%RH)',
     'duration_s': 'thời gian đã quan sát từ lúc bắt đầu sự kiện (giây)',
     'valid_sample_ratio': 'tỷ lệ giây có PM2.5 hợp lệ trong cửa sổ (0–1)',
 }

@@ -93,6 +93,13 @@ describe('EventList và EventDetail', () => {
     expect(renderToStaticMarkup(<EventList events={[]} onSelect={() => {}} nowMs={NOW} />)).toContain('Tất cả');
   });
 
+  it.each([-380, 0, 380, null])('hiện rõ chiều VOC và giữ nguyên delta %s', async (delta) => {
+    const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
+    data.detail.features.values.voc_raw_delta = delta;
+    const html = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} />);
+    expect(html).toContain(`<th>Chênh lệch VOC raw (âm = VOC tăng)</th><td>${delta === null ? '—' : `${delta} ticks`}</td>`);
+  });
+
   it('chi tiết hiện so sánh nhãn thật, câu hỏi LLM và câu trả lời', async () => {
     const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
     const empty = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} />);

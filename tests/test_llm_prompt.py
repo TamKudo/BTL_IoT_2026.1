@@ -60,6 +60,17 @@ class PromptContentTest(unittest.TestCase):
         self.assertIn('Không dùng background', prompt)
         self.assertIn('sức khỏe', prompt)
 
+    def test_system_prompt_explains_delta_baselines_and_voc_direction(self) -> None:
+        prompt = build_system_prompt()
+        for key in ('voc_raw_delta', 'co2_delta', 'temperature_delta', 'humidity_delta'):
+            with self.subTest(feature=key):
+                line = next(line for line in prompt.splitlines() if line.startswith(f'- {key}:'))
+                self.assertIn('min ' if key == 'voc_raw_delta' else 'max ', line)
+                self.assertIn('hợp lệ trong cửa sổ trừ trung vị nền 300 giây trước start_at', line)
+        self.assertIn('raw giảm khi VOC tăng, nên delta âm là VOC tăng', prompt)
+        self.assertIn('-380 ticks', prompt)
+        self.assertIn('không phải ppb', prompt)
+
     def test_prompt_is_short_enough_to_keep_cost_low(self) -> None:
         self.assertLess(len(build_system_prompt()), 6000)
         self.assertLess(len(build_user_message(anonymized())), 2000)

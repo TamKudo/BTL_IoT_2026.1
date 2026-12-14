@@ -28,7 +28,7 @@ export const FEATURES = [
   { key: 'pm25_slope', name: 'Tốc độ tăng PM2.5', unit: 'µg/m³/giây', digits: 2 },
   { key: 'pm10_peak', name: 'Đỉnh PM10', unit: 'µg/m³', digits: 0 },
   { key: 'pm25_pm10_ratio', name: 'Tỷ lệ đỉnh PM2.5/PM10', unit: '', digits: 2 },
-  { key: 'voc_raw_delta', name: 'VOC raw tăng', unit: 'ticks', digits: 0 },
+  { key: 'voc_raw_delta', name: 'Chênh lệch VOC raw (âm = VOC tăng)', unit: 'ticks', digits: 0 },
   { key: 'co2_delta', name: 'CO₂ tăng', unit: 'ppm', digits: 0 },
   { key: 'temperature_delta', name: 'Nhiệt độ tăng', unit: '°C', digits: 1 },
   { key: 'humidity_delta', name: 'Độ ẩm tăng', unit: '%RH', digits: 1 },
