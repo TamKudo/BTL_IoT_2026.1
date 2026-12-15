@@ -1,8 +1,8 @@
 # Kịch bản chạy và demo toàn dự án
 
-**Demo RF v0.4 hiện tại:** dùng [DEMO_ML_FLOW.md](DEMO_ML_FLOW.md) cho ba event
-được RF chấp nhận và một event cần LLM. Các lệnh model v0.3/N03/R02 bên dưới là
-kịch bản tích hợp cũ; `pilot_demo` nay đã thay bằng chuỗi bốn event N01/R01.
+**Demo RF v0.4 hiện tại:** dùng [DEMO_ML_FLOW.md](DEMO_ML_FLOW.md) cho một event
+thắp hương được RF chấp nhận và một event cần LLM. Các lệnh model v0.3/N03/R02 bên dưới
+là kịch bản tích hợp cũ; `pilot_demo` nay là chuỗi hai event có dao động, dài gần 5 phút.
 
 Áp dụng cho máy Windows hiện tại: `D:\Documents\BTL_IoT_2026.1`.
 Mỗi khối terminal dưới đây chạy trong **PowerShell riêng**, giữ các tiến trình
@@ -184,7 +184,14 @@ R02, sửa `room_id` của **chính chat đã cấu hình** trong `TELEGRAM_CHAT
 thành R02 rồi khởi động lại Bot. Giữ token/chat ID trong `.env`, không đưa vào
 tài liệu hoặc source. Sau demo có thể trả mapping về R01 cho ESP32 thật.
 
-## 8. Terminal 6 — Báo cáo tuần và khuyến nghị
+## 8. Báo cáo tuần và khuyến nghị
+
+Hiện có worker tự động trong backend: bật `WEEKLY_REPORTS_ENABLED=true` trong
+`.env`, khởi động lại backend. Báo cáo tuần hiện tại và tuần trước được tạo lúc
+khởi động, cập nhật mặc định mỗi 60 giây; web mở tuần hiện tại và tự đọc mỗi
+15 giây. Xem [hướng dẫn hiện tại](DEMO_ML_FLOW.md#kiểm-chứng-và-báo-cáo-tuần).
+Các lệnh CLI dưới đây dành cho chạy thủ công hoặc tính các tuần cũ hơn. Tắt
+worker tự động nếu muốn giữ báo cáo CLI có lịch thu riêng.
 
 Sau khi replay xong, lấy ngày thứ Hai của tuần demo theo giờ Việt Nam:
 
@@ -194,9 +201,9 @@ $demoWeekStart = .\.venv\Scripts\python.exe -X utf8 -c "from datetime import dat
 .\.venv\Scripts\python.exe -X utf8 -m backend.reports.weekly_calculator --db local/demo-presentation.db --home H01 --week-start $demoWeekStart
 ```
 
-Tab Báo cáo tuần mặc định chọn tuần đã kết thúc; đổi sang **tuần đang demo**.
-Đợt demo vài phút trên mẫu số cả tuần sẽ có độ phủ thấp, vì vậy có thể không có
-khuyến nghị. Đây là hành vi dự kiến.
+Tab Báo cáo tuần mặc định chọn **tuần hiện tại**. Chưa khai báo lịch thu thì độ
+phủ chưa xác định; nếu đặt mẫu số cả tuần, vài phút demo sẽ có độ phủ thấp nên
+có thể không có khuyến nghị.
 
 Để trình diễn nhánh khuyến nghị với **lịch thu demo 200 giây của R02**, chỉ dùng
 sau đúng một lượt `frying` 200 mẫu trong DB demo mới:

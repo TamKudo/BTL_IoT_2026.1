@@ -30,6 +30,7 @@ from backend.app.workers.ml_orchestrator import (
     resolve_ml_pipeline,
 )
 from backend.app.workers.mqtt_client import MqttWorker
+from backend.app.workers.weekly_reports import WeeklyReportWorker
 
 logger = get_logger('api')
 
@@ -138,12 +139,18 @@ def create_app(
     if resolved_worker is None and resolved_settings.mqtt_enabled:
         resolved_worker = MqttWorker(resolved_settings, resolved_db, on_reading=effective_on_reading)
 
+    report_worker = (WeeklyReportWorker(resolved_db, interval_s=resolved_settings.weekly_reports_interval_s,
+                                        clock=clock)
+                     if resolved_settings.weekly_reports_enabled else None)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if resolved_orchestrator is not None:
             resolved_orchestrator.start()
         if resolved_worker is not None:
             resolved_worker.start()
+        if report_worker is not None:
+            report_worker.start()
         logger.info(
             'Backend API started db=%s mqtt=%s ml_mode=%s ml_ready=%s llm_mode=%s llm_ready=%s',
             resolved_settings.db_path,
@@ -160,6 +167,8 @@ def create_app(
                 resolved_worker.stop()
             if resolved_orchestrator is not None:
                 resolved_orchestrator.stop()
+            if report_worker is not None:
+                report_worker.stop()
             if owns_db:
                 resolved_db.close()
             logger.info('Backend API stopped')
@@ -171,6 +180,7 @@ def create_app(
     app.state.llm_reviewer = resolved_reviewer
     app.state.ml_orchestrator = resolved_orchestrator
     app.state.mqtt_worker = resolved_worker
+    app.state.weekly_report_worker = report_worker
 
     if resolved_settings.cors_origins:
         app.add_middleware(

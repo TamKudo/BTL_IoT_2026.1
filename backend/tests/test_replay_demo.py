@@ -117,7 +117,7 @@ class TestReplayDemo(unittest.TestCase):
     def test_builtin_scenarios_match_v1_schema_and_reject_unknown(self) -> None:
         expected_counts = {
             'frying': 200, 'occupied_room': 130, 'spike': 88,
-            'pilot_demo': 800, 'pilot_demo_legacy': 250,
+            'pilot_demo': 290, 'pilot_demo_legacy': 250,
         }
         for name in BUILTIN_SCENARIOS:
             readings = build_builtin_scenario(name)
@@ -369,14 +369,14 @@ class TestReplayDemo(unittest.TestCase):
         stream = prepare_replay_stream(build_builtin_scenario('pilot_demo'), speed=1, send_lwt=True)
         sent = publish_replay(stream, host='127.0.0.1', port=1883,
                               client_factory=SlowClient, sleep_fn=sleep, clock_fn=lambda: clock.now)
-        self.assertEqual(sent, 802)
+        self.assertEqual(sent, 292)
         telemetry_times = [t for topic, t in published_at if topic.endswith('/telemetry')]
         self.assertAlmostEqual(telemetry_times[0], 0.02)  # initial online status acknowledgement
         for seq, published in enumerate(telemetry_times[1:], start=1):
             self.assertAlmostEqual(published, seq)
-        self.assertLess(clock.now, 799.1)  # 802 acknowledgements did not add 16 seconds of drift
+        self.assertLess(clock.now, 289.1)  # MQTT acknowledgements did not add cumulative drift
 
-    def test_pilot_demo_has_four_separate_events_and_fresh_scd_cadence(self) -> None:
+    def test_pilot_demo_has_two_separate_varying_events_and_fresh_scd_cadence(self) -> None:
         readings = build_builtin_scenario('pilot_demo')
         self.assertEqual(readings, build_builtin_scenario('pilot_demo'))
         detector = PM25Detector()
@@ -393,16 +393,20 @@ class TestReplayDemo(unittest.TestCase):
             event = detector.process(pkt)
             if event is not None:
                 detected.append(event)
-        self.assertEqual([e.status for e in detected], ['ongoing', 'closed'] * 4)
-        self.assertEqual([e.trigger for e in detected[::2]], ['pm25', 'pm25', 'co2', 'pm25'])
+        self.assertEqual([e.status for e in detected], ['ongoing', 'closed'] * 2)
+        self.assertEqual([e.trigger for e in detected[::2]], ['pm25', 'pm25'])
         for closed, opened in zip(detected[1::2], detected[2::2]):
             self.assertLess(closed.end_at, opened.start_at)
-        for seq in (0, 180, 200, 380, 400, 580, 600, 780, 799):
-            self.assertAlmostEqual(readings[seq]['pm25'], 25.0, delta=0.21)
-            self.assertEqual(readings[seq]['co2'], 700.0)
+        for seq in (0, 140, 145, 285, 289):
+            self.assertAlmostEqual(readings[seq]['pm25'], 25.0, delta=1.8)
+            self.assertAlmostEqual(readings[seq]['co2'], 700.0, delta=6.1)
+        for start, end in ((0, 40), (75, 110), (145, 185), (220, 255)):
+            # Both background and activity change, including fresh SCD40 samples.
+            for field in ('pm25', 'pm10', 'voc_raw', 'co2', 'temperature', 'humidity'):
+                self.assertGreater(len({r[field] for r in readings[start:end:5]}), 2, field)
 
     @unittest.skipUnless(os.environ.get('ML_DEMO_TEST_MODEL'), 'Set ML_DEMO_TEST_MODEL to verify local RF artifact')
-    def test_pilot_demo_real_rf_accepts_three_events_and_reviews_only_fourth(self) -> None:
+    def test_pilot_demo_real_rf_accepts_incense_and_reviews_only_ambiguous_event(self) -> None:
         pipeline = resolve_ml_pipeline('model', model_path=os.environ['ML_DEMO_TEST_MODEL'])
         calls = []
 
@@ -414,8 +418,8 @@ class TestReplayDemo(unittest.TestCase):
         bridge = MqttIngestBridge(self.db, self.settings, on_reading=orch.process_reading)
         now = datetime(2026, 12, 15, 3, tzinfo=UTC)
         events = prepare_replay_stream(build_builtin_scenario('pilot_demo'), speed=1, now_utc=now, send_lwt=True)
-        self.assertEqual(len(events), 802)
-        self.assertEqual(sum(ev.delay_before_s for ev in events), 799)
+        self.assertEqual(len(events), 292)
+        self.assertEqual(sum(ev.delay_before_s for ev in events), 289)
         wall = now
         for ev in events:
             wall += timedelta(seconds=ev.delay_before_s)
@@ -426,7 +430,7 @@ class TestReplayDemo(unittest.TestCase):
         with TestClient(create_app(self.settings, self.db)) as client:
             headers = {'Authorization': 'Bearer tok-u'}
             listed = client.get('/api/v1/events?home_id=H01&limit=10', headers=headers).json()['items']
-            self.assertEqual(len(listed), 4)
+            self.assertEqual(len(listed), 2)
             ordered = list(reversed(listed))
             for index, item in enumerate(ordered):
                 detail = client.get('/api/v1/events/' + item['event_id'], headers=headers).json()
@@ -435,9 +439,8 @@ class TestReplayDemo(unittest.TestCase):
                 rf = [p for p in detail['predictions'] if p['method'] == 'rf']
                 llm = [p for p in detail['predictions'] if p['method'] == 'llm']
                 self.assertEqual([p['window_s'] for p in rf], [30, 60, None])
-                if index < 3:
-                    expected = ('boiling', 'frying', 'occupied_room')[index]
-                    self.assertEqual([p['source_label'] for p in rf], [expected] * 3)
+                if index == 0:
+                    self.assertEqual([p['source_label'] for p in rf], ['incense'] * 3)
                     self.assertTrue(all(p['decision_status'] == 'accepted' for p in rf))
                     self.assertTrue(all(p['confidence'] >= 0.7 for p in rf))
                     self.assertEqual(llm, [])

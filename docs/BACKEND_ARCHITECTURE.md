@@ -28,6 +28,14 @@
 
 ## 2. Kiến trúc triển khai gọn cho 1 Laptop + 1 Nút ESP32
 
+**Báo cáo tự động:** `backend/app/workers/weekly_reports.py` chạy trong lifespan
+FastAPI khi `WEEKLY_REPORTS_ENABLED=true`, không cần tiến trình hay thư viện lập
+lịch riêng. Tính ngay lúc khởi động, rồi mỗi `WEEKLY_REPORTS_INTERVAL_S` (mặc định
+60 giây), upsert báo cáo tuần hiện tại và tuần trước theo múi giờ từng hộ cho
+các phòng và cả hộ. Worker dừng trước khi đóng SQLite; lỗi một hộ/tuần được ghi
+log và không dừng ingest/API. Tuần đang diễn ra là tạm tính. Không khai báo lịch
+thu thì giữ `coverage_ratio=null`; R1 diễn đạt theo mẫu câu, không gọi provider.
+
 Thay vì tách thành 5–6 dịch vụ rời rạc dễ gây lỗi khóa file SQLite (`SQLITE_BUSY`) và khó bật lúc bảo vệ, hệ thống chỉ gồm **3 tiến trình nhẹ** chạy trực tiếp trên Windows:
 
 ```mermaid

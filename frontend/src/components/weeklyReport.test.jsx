@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import rest from '../../../contracts/fixtures/rest_api.json';
 import { ApiError } from '../api/errors.js';
 import { createMockApi } from '../api/mock.js';
+import { vnWeekStart } from '../lib/format.js';
 import { ReportView, RoomReports, SourceChart, WeeklyReport, loadWeeklyReport } from './WeeklyReport.jsx';
 
 describe('loadWeeklyReport', () => {
@@ -50,6 +51,12 @@ describe('ReportView', () => {
 });
 
 describe('WeeklyReport', () => {
+  it('mặc định mở tuần hiện tại và ghi rõ số liệu tạm tính', () => {
+    const html = renderToStaticMarkup(<WeeklyReport api={createMockApi()} homeId="H01" />);
+    expect(html).toContain(`value="${vnWeekStart()}"`);
+    expect(html).toContain('Tuần đang diễn ra');
+    expect(html).toContain('Số liệu tạm tính, tự tải lại mỗi 15 giây.');
+  });
   it('không giả lập PM2.5 trung bình hoặc tự suy ra totals thiếu', () => {
     const html = renderToStaticMarkup(<ReportView report={{ ...rest.weekly_report, total_event_count: undefined }} />);
     expect(html).toContain('Backend chưa gửi totals');

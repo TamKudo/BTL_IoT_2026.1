@@ -1,8 +1,8 @@
 """Built-in Contract v1 telemetry scenarios for replay_demo.py (M3B / M5 / M6).
 
-Includes single-event scenarios and 'pilot_demo': four separate simulated events
-curated for the synthetic v0.4 RF realtime v2 demo (boiling, frying, occupied room,
-then an ambiguous case). These are demonstration inputs, not an accuracy test.
+Includes single-event scenarios and 'pilot_demo': two separate simulated events
+curated for the synthetic v0.4 RF realtime v2 demo (incense, then an ambiguous
+case), with continuously varying signals. This is not an accuracy test.
 The earlier three-event pilot sequence remains available as 'pilot_demo_legacy'.
 """
 from __future__ import annotations
@@ -206,36 +206,50 @@ def _build_ml_flow_demo(
     boot_id: str,
     base_utc: datetime,
 ) -> list[dict[str, Any]]:
-    """Four isolated events; RF decides from sensor values using its usual policy.
+    """Two isolated events; RF decides from sensor values using its usual policy.
 
-    Each 200s block has 90s baseline, 80s activity and 30s recovery. SCD40 values
+    Each 145s block has 45s baseline, 75s activity and 25s recovery. SCD40 values
     update every 5s and are held between samples, matching firmware cadence.
     Profiles were selected for an illustrative v0.4 demo, not held-out evaluation.
     No source label, decision status or confidence is embedded in MQTT payloads.
     """
     # PM2.5, PM10, VOC raw, CO2, temperature, humidity deltas from a common baseline.
     profiles = (
-        (28.0, 42.0, -100, 20.0, 1.6, 8.0),       # boiling
-        (85.0, 120.0, -600, 100.0, 1.4, 0.5),     # frying
-        (0.0, 0.0, -300, 700.0, 0.4, 1.0),        # occupied_room (CO2 trigger)
+        (85.0, 89.25, -200, 60.0, 0.0, -0.5),     # incense
         (48.0, 68.0, -350, 40.0, 0.4, 1.0),       # ambiguous smoke-like signals
     )
+
+    def envelope(second: int) -> float:
+        phase = second % 145
+        if phase < 45 or phase >= 120:
+            return 0.0
+        if phase < 75:
+            return 0.4 + 0.6 * (phase - 45) / 30
+        if phase >= 110:
+            return (120 - phase) / 10
+        return 1.0 + 0.035 * math.sin((phase - 75) * 0.24)
+
+    def gas_envelope(second: int) -> float:
+        # Gases/humidity dissipate more slowly than particulate settling.
+        return max(envelope(second), 0.4 if 45 <= second % 145 < 135 else 0.0)
+
     readings: list[dict[str, Any]] = []
-    for seq in range(800):
-        pm25_delta, pm10_delta, voc_delta, co2_delta, temp_delta, hum_delta = profiles[seq // 200]
-        active = 90 <= seq % 200 < 170
+    for seq in range(290):
+        pm25_delta, pm10_delta, voc_delta, co2_delta, temp_delta, hum_delta = profiles[seq // 145]
+        level = envelope(seq)
         scd_sec = (seq // 5) * 5
-        scd_active = 90 <= scd_sec % 200 < 170
-        jitter = 0.2 * math.sin(seq * 0.7)
+        scd_level = gas_envelope(scd_sec)
+        jitter = 1.1 * math.sin(seq * 0.7) + 0.6 * math.sin(seq * 0.23)
         readings.append(_build_validated_packet(
             home_id=home_id, room_id=room_id, node_id=node_id, boot_id=boot_id,
             seq=seq, ts=base_utc + timedelta(seconds=seq),
-            pm=(round(25.0 + jitter + (pm25_delta if active else 0.0), 1),
-                round(40.0 + jitter + (pm10_delta if active else 0.0), 1)),
-            voc_raw=31500 + (voc_delta if active else 0),
-            scd=(700.0 + (co2_delta if scd_active else 0.0),
-                 26.0 + (temp_delta if scd_active else 0.0),
-                 65.0 + (hum_delta if scd_active else 0.0)),
+            pm=(round(25.0 + jitter + pm25_delta * level, 1),
+                round(40.0 + 1.3 * jitter + pm10_delta * level, 1)),
+            voc_raw=round(31500 + 15 * math.sin(seq * 0.29) + 8 * math.sin(seq * 0.13)
+                          + voc_delta * gas_envelope(seq)),
+            scd=(round(700.0 + 6 * math.sin(scd_sec * 0.23) + co2_delta * scd_level, 1),
+                 round(26.0 + 0.06 * math.sin(scd_sec * 0.11) + temp_delta * scd_level, 2),
+                 round(65.0 + 0.15 * math.sin(scd_sec * 0.13) + hum_delta * scd_level, 2)),
             scd_ts=base_utc + timedelta(seconds=scd_sec),
         ))
     return readings

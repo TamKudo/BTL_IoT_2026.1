@@ -12,6 +12,7 @@ import {
   formatFeature,
   groupPredictions,
   methodText,
+  questionAnswerStates,
   questionPredictionIds,
   windowText,
 } from '../lib/events.js';
@@ -146,6 +147,7 @@ function LlmReview({ review, answer, api, onSaved, onReload }) {
             <span className="error">{friendlyError(answer.error)}</span>
           ) : answer?.confirmation ? (
             <>
+              {answer.repeatedFrom && <span className="muted">Câu hỏi trùng, đã trả lời tại {windowText(answer.repeatedFrom.window_s).toLowerCase()} ({answer.repeatedFrom.prediction_id}). </span>}
               <strong>Trả lời:</strong> {answerText(answer.confirmation.answer)}
               {answer.confirmation.confirmed_source_label &&
                 ` · xác nhận nguồn: ${labelName(answer.confirmation.confirmed_source_label)}`}
@@ -153,13 +155,15 @@ function LlmReview({ review, answer, api, onSaved, onReload }) {
               <span className="muted"> · lúc {formatVnTime(answer.confirmation.answered_at, { seconds: true })}</span>
             </>
           ) : (
-            <span className="muted">Chủ nhà chưa trả lời.</span>
+            <span className="muted">{answer?.repeatedAt
+              ? `Câu hỏi trùng, trả lời tại ${windowText(answer.repeatedAt.window_s).toLowerCase()} (${answer.repeatedAt.prediction_id}).`
+              : 'Chủ nhà chưa trả lời.'}</span>
           )}
         </p>
       )}
       {answer?.notice && <p role="status" className="banner warn">{answer.notice}</p>}
       {answer?.error && onReload && <button onClick={onReload}>Tải lại phản hồi</button>}
-      {review.follow_up_question?.trim() && answer?.error === null && !answer.confirmation && (
+      {review.follow_up_question?.trim() && answer?.error === null && !answer.confirmation && !answer.repeatedAt && (
         <ConfirmationForm api={api} predictionId={review.prediction_id} onSaved={(record, notice) => onSaved(review.prediction_id, record, notice)} />
       )}
       <details><summary>Bộ đặc trưng của lượt LLM</summary><FeatureTable features={review.features} /></details>
@@ -170,7 +174,7 @@ function LlmReview({ review, answer, api, onSaved, onReload }) {
 export function EventDetail({ data, nowMs, api, onReload }) {
   const { detail, labels, labelsError, labelsIncomplete } = data;
   const [saved, setSaved] = useState({});
-  const confirmations = { ...data.confirmations, ...saved };
+  const confirmations = questionAnswerStates(detail.predictions, { ...data.confirmations, ...saved });
   const predictions = [...detail.predictions].sort((a, b) => Date.parse(a.as_of) - Date.parse(b.as_of));
   const truth = labelsError || labelsIncomplete ? { state: 'none', text: 'Chưa đủ nhãn thực tế để đối chiếu' }
     : compareWithTruth(finalMlPrediction(predictions), labels);

@@ -11,6 +11,7 @@ import {
   formatFeature,
   groupPredictions,
   methodText,
+  questionAnswerStates,
   questionPredictionIds,
   windowText,
 } from './events.js';
@@ -101,6 +102,44 @@ describe('so với nhãn thật', () => {
 });
 
 describe('câu trả lời và ngữ cảnh', () => {
+  const questions = [
+    { prediction_id: 'q30', method: 'llm', window_s: 30, as_of: '2026-12-15T01:00:30.000Z', follow_up_question: 'Có chiên xào không?' },
+    { prediction_id: 'q60', method: 'llm', window_s: 60, as_of: '2026-12-15T01:01:00.000Z', follow_up_question: ' Có  chiên xào không?\n' },
+    { prediction_id: 'qEnd', method: 'llm', window_s: null, as_of: '2026-12-15T01:01:30.000Z', follow_up_question: 'Có mở cửa sổ không?' },
+  ];
+
+  it.each([false, 0, 'unknown'])('câu hỏi trùng dùng phản hồi đã có, giữ giá trị %s và không sửa dữ liệu gốc', (value) => {
+    const record = { answer: value };
+    const raw = { q30: { confirmation: record, error: null }, q60: { confirmation: null, error: null } };
+    const result = questionAnswerStates(questions, raw);
+    expect(result.q30).toEqual(raw.q30);
+    expect(result.q60.confirmation).toBe(record);
+    expect(result.q60.repeatedFrom.prediction_id).toBe('q30');
+    expect(raw.q60.confirmation).toBeNull();
+    expect(result.qEnd?.confirmation).toBeUndefined();
+    expect(questionAnswerStates([questions[1]], { q60: raw.q60 }).q60.confirmation).toBeNull();
+  });
+
+  it('chưa trả lời thì chỉ để form ở mốc mới nhất, kể cả danh sách đảo thứ tự', () => {
+    const result = questionAnswerStates([...questions].reverse(), {
+      q30: { confirmation: null, error: null }, q60: { confirmation: null, error: null },
+    });
+    expect(result.q30.repeatedAt.prediction_id).toBe('q60');
+    expect(result.q60.repeatedAt).toBeUndefined();
+    expect(result.qEnd?.repeatedAt).toBeUndefined();
+  });
+
+  it('không che lỗi đọc phản hồi nếu chưa có phản hồi khác, ưu tiên phản hồi riêng khi có', () => {
+    const error = new Error('offline');
+    const result = questionAnswerStates(questions, {
+      q30: { confirmation: null, error: null }, q60: { confirmation: null, error },
+    });
+    expect(result.q60.error).toBe(error);
+    expect(result.q30.repeatedAt).toBeUndefined();
+    const own = { confirmation: { answer: true }, error: null };
+    expect(questionAnswerStates(questions, { q30: { confirmation: { answer: false } }, q60: own }).q60).toBe(own);
+  });
+
   it('đổi câu trả lời Bot sang chữ', () => {
     expect(answerText(true)).toBe('Có');
     expect(answerText(false)).toBe('Không');

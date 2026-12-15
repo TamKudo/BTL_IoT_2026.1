@@ -56,6 +56,8 @@ class Settings:
     ml_model_path: str = 'local/ml09/synthetic-h01-v0.3-rf-realtime-v1'
     llm_review_mode: str = 'off'
     llm_timeout_s: float = 10.0
+    weekly_reports_enabled: bool = False
+    weekly_reports_interval_s: float = 60.0
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
     api_tokens: Mapping[str, TokenInfo] = field(default_factory=dict)
     telegram_bot_token: str = ''
@@ -133,6 +135,10 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
     llm_review_mode = merged.get('LLM_REVIEW_MODE', 'off').strip().lower()
     llm_timeout = float(merged.get('LLM_TIMEOUT_S', '10'))
     mqtt_enabled = _parse_bool(merged.get('MQTT_ENABLED', 'false'), 'MQTT_ENABLED')
+    weekly_reports_enabled = _parse_bool(merged.get('WEEKLY_REPORTS_ENABLED', 'false'), 'WEEKLY_REPORTS_ENABLED')
+    weekly_reports_interval = float(merged.get('WEEKLY_REPORTS_INTERVAL_S', '60'))
+    if not math.isfinite(weekly_reports_interval) or weekly_reports_interval <= 0:
+        raise ValueError('WEEKLY_REPORTS_INTERVAL_S must be finite and positive')
     mqtt_port = int(merged.get('MQTT_PORT', '1883'))
     mqtt_keepalive_s = int(merged.get('MQTT_KEEPALIVE_S', '60'))
     log_level = merged.get('LOG_LEVEL', 'INFO').upper()
@@ -177,6 +183,8 @@ def load_settings(env: Mapping[str, str] | None = None, env_file: Path | str | N
         ml_model_path=merged.get('ML_MODEL_PATH', 'local/ml09/synthetic-h01-v0.3-rf-realtime-v1'),
         llm_review_mode=llm_review_mode,
         llm_timeout_s=llm_timeout,
+        weekly_reports_enabled=weekly_reports_enabled,
+        weekly_reports_interval_s=weekly_reports_interval,
         cors_origins=cors_origins,
         api_tokens=_parse_tokens(merged.get('API_TOKENS_JSON', '')),
         telegram_bot_token=merged.get('TELEGRAM_BOT_TOKEN', '').strip(),

@@ -116,3 +116,34 @@ export function contextText(context) {
 export function questionPredictionIds(predictions) {
   return predictions.filter((p) => p.method === 'llm' && p.follow_up_question?.trim()).map((p) => p.prediction_id);
 }
+
+// Chỉ gộp câu hỏi trong chi tiết một event; giữ nguyên bản ghi phản hồi từ API.
+// Giống Bot: chuẩn hóa khoảng trắng, dùng phản hồi đã có hoặc form ở mốc mới nhất.
+export function questionAnswerStates(predictions, confirmations) {
+  const groups = new Map();
+  const states = { ...confirmations };
+  const ordered = [...predictions].sort((a, b) => Date.parse(a.as_of) - Date.parse(b.as_of));
+  for (const p of ordered) {
+    if (p.method !== 'llm' || !p.follow_up_question?.trim()) continue;
+    const question = p.follow_up_question.trim().replace(/\s+/gu, ' ');
+    if (!groups.has(question)) groups.set(question, []);
+    groups.get(question).push(p);
+  }
+  for (const group of groups.values()) {
+    const answered = group.find((p) => confirmations[p.prediction_id]?.confirmation);
+    const latest = group[group.length - 1];
+    for (const p of group) {
+      const own = confirmations[p.prediction_id];
+      if (own?.confirmation) continue;
+      if (answered) {
+        states[p.prediction_id] = {
+          ...own, error: null, confirmation: confirmations[answered.prediction_id].confirmation,
+          repeatedFrom: answered,
+        };
+      } else if (p !== latest && confirmations[latest.prediction_id]?.error === null) {
+        states[p.prediction_id] = { ...own, repeatedAt: latest };
+      }
+    }
+  }
+  return states;
+}

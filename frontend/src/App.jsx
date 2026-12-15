@@ -135,7 +135,7 @@ export default function App() {
         }}><X size={20} /></button>
         <a className="brand" href="#overview" title="Giám sát chất lượng không khí trong nhà" onClick={() => navigate('overview')}>
           <span className="brand-mark"><Wind aria-hidden="true" /></span>
-          <span className="sidebar-label"><strong>Chất lượng không khí</strong><small>trong nhà</small></span>
+          <span className="sidebar-label"><strong>Chất lượng không khí trong nhà</strong></span>
         </a>
         <span className="nav-caption sidebar-label">ĐIỀU HƯỚNG</span>
         <nav className="sidebar-nav" aria-label="Điều hướng chính">

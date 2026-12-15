@@ -80,6 +80,34 @@ describe('Events', () => {
 });
 
 describe('EventList và EventDetail', () => {
+  it('câu hỏi mốc 60 trùng mốc 30 đã trả lời trên Bot thì hiện phản hồi và ẩn form trùng', async () => {
+    const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
+    const original = data.detail.predictions.find((p) => p.prediction_id === 'P002');
+    original.window_s = 30;
+    original.as_of = '2026-11-26T01:00:33.000Z';
+    data.detail.predictions.push({ ...original, prediction_id: 'P60', window_s: 60, as_of: '2026-11-26T01:01:00.000Z' });
+    data.confirmations.P002.confirmation = { answer: false, answered_at: '2026-11-26T01:00:44.000Z' };
+    data.confirmations.P60 = { confirmation: null, error: null };
+    const html = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} api={{ mode: 'api' }} />);
+    expect(html).toContain('Câu hỏi trùng, đã trả lời tại mốc 30 giây (P002).');
+    expect(html.match(/Trả lời:<\/strong> Không/gu)).toHaveLength(2);
+    expect(html).not.toContain('Chủ nhà chưa trả lời.');
+    expect(html).not.toContain('confirmation-form');
+    expect(data.confirmations.P60.confirmation).toBeNull();
+  });
+
+  it('hai câu trùng chưa trả lời chỉ hiện một form ở mốc mới nhất', async () => {
+    const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
+    const original = data.detail.predictions.find((p) => p.prediction_id === 'P002');
+    original.window_s = 30;
+    original.as_of = '2026-11-26T01:00:33.000Z';
+    data.detail.predictions.push({ ...original, prediction_id: 'P60', window_s: 60, as_of: '2026-11-26T01:01:00.000Z' });
+    data.confirmations.P60 = { confirmation: null, error: null };
+    const html = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} api={{ mode: 'api' }} />);
+    expect(html).toContain('Câu hỏi trùng, trả lời tại mốc 60 giây (P60).');
+    expect(html.match(/class="confirmation-form"/gu)).toHaveLength(1);
+  });
+
   it('bảng sự kiện hiện nguồn, quyết định và số nhãn', () => {
     const html = renderToStaticMarkup(<EventList events={rest.events.items} selectedId="E001" onSelect={() => {}} nowMs={NOW} />);
     expect(html).toContain('class="selected"');

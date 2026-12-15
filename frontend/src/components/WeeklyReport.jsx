@@ -5,7 +5,6 @@ import {
   coverageText,
   formatIntegral,
   formatShare,
-  lastFinishedWeek,
   recommendationState,
   reportFilters,
   shiftWeek,
@@ -160,7 +159,7 @@ export function ReportView({ report }) {
 
 export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
   const nodes = useNodes(api, homeId);
-  const [weekStart, setWeekStart] = useState(() => defaultWeek ?? lastFinishedWeek());
+  const [weekStart, setWeekStart] = useState(() => defaultWeek ?? vnWeekStart());
   const [roomId, setRoomId] = useState(defaultRoom);
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState({ loading: true, data: null, error: null });
@@ -168,6 +167,11 @@ export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
   const isCurrentWeek = weekStart >= vnWeekStart();
   const scope = JSON.stringify([homeId, weekStart, roomId]);
   const data = state.scope === scope ? state.data : null;
+
+  useEffect(() => {
+    const timer = setInterval(() => setReloadKey((key) => key + 1), 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,11 +212,11 @@ export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
       </div>
       {state.error && <p className="error">{friendlyError(state.error)}</p>}
       {nodes.error && <p className="error">Danh mục phòng: {friendlyError(nodes.error)}</p>}
+      {isCurrentWeek && <p className="muted">Tuần đang diễn ra · Số liệu tạm tính, tự tải lại mỗi 15 giây.</p>}
       {data?.missing && (
         <p className="muted">
           Chưa có báo cáo cho tuần {weekLabel(weekStart)}
-          {roomId ? ` (phòng ${roomId})` : ''}. Báo cáo được tạo sau khi tuần kết thúc.
-          {isCurrentWeek && ' Tuần này chưa kết thúc.'}
+          {roomId ? ` (phòng ${roomId})` : ''}. Báo cáo chưa được tạo; hãy thử tải lại sau.
         </p>
       )}
       {data?.report && <ReportView report={data.report} />}
