@@ -1,0 +1,22 @@
+.labels-page { display: grid; gap: var(--space-4); }
+.labels-page .card { margin: 0; }
+.labels-table table { width: 100%; font-size: 13px; }
+.labels-table th { color: var(--muted); font-size: 12px; }
+.labels-table td { vertical-align: top; }
+.labels-table small { display: block; color: var(--muted); margin-top: var(--space-1); }
+.labels-table summary { color: var(--primary); cursor: pointer; }
+.label-actions { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-top: var(--space-4); }
+.label-editor { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); background: var(--surface); padding: var(--space-6); overflow-wrap: anywhere; }
+.label-editor::backdrop { background: rgb(0 0 0 / 45%); }
+.label-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.label-form-grid label, .label-notes { display: grid; gap: var(--space-2); min-width: 0; font-size: 13px; }
+.label-form-grid input, .label-form-grid select { width: 100%; min-width: 0; }
+.label-notes { margin-bottom: var(--space-4); }
+.label-notes textarea { font: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-3); color: var(--text); background: var(--surface); min-height: 80px; resize: vertical; }
+.label-toast { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 50; width: min(380px, calc(100vw - 32px)); padding: var(--space-4); border-radius: var(--radius); box-shadow: var(--shadow); display: grid; gap: var(--space-2); }
+.label-toast.success { background: var(--success-bg); color: var(--success); }
+.label-toast.error { background: var(--danger-bg); color: var(--danger); }
+@media (max-width: 600px) {
+  .label-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .label-editor { padding: var(--space-4); }
+}

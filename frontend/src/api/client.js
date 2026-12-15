@@ -14,16 +14,19 @@ function cleanParams(params) {
 const defaultFetch = (...args) => globalThis.fetch(...args);
 
 export function createHttpApi({ baseUrl, token, fetchImpl = defaultFetch }) {
-  async function request(path, params) {
+  async function request(path, params, options = {}) {
+    options.signal?.throwIfAborted();
     const url = new URL(path, baseUrl);
     for (const [key, value] of cleanParams(params)) url.searchParams.set(key, String(value));
 
     let response;
     try {
       response = await fetchImpl(url.toString(), {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        ...options,
+        headers: { ...options.headers, Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
-    } catch {
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
       throw new ApiError(0, 'NETWORK_ERROR', 'Không kết nối được backend');
     }
 
@@ -36,12 +39,12 @@ export function createHttpApi({ baseUrl, token, fetchImpl = defaultFetch }) {
   }
 
   // Đọc hết các trang theo next_cursor, giữ nguyên bộ lọc giữa các trang.
-  async function listAll(path, params) {
+  async function listAll(path, params, options) {
     const items = [];
     let cursor = null;
     let pages = 0;
     do {
-      const page = await request(path, { ...params, cursor });
+      const page = await request(path, { ...params, cursor }, options);
       items.push(...page.items);
       cursor = page.next_cursor;
       pages += 1;
@@ -52,18 +55,29 @@ export function createHttpApi({ baseUrl, token, fetchImpl = defaultFetch }) {
   const enc = encodeURIComponent;
   return {
     mode: 'api',
-    health: () => request('/health'),
-    listNodes: (homeId) => listAll('/api/v1/nodes', { home_id: homeId }),
-    getNodeStatus: (nodeId) => request(`/api/v1/nodes/${enc(nodeId)}/status`),
-    getLatest: (nodeId) => request(`/api/v1/nodes/${enc(nodeId)}/latest`),
-    getRecentReadings: (nodeId) => request('/api/v1/readings', { node_id: nodeId, limit: 60 }),
-    listReadings: (filters) => listAll('/api/v1/readings', { limit: 500, ...filters }),
-    listLabels: (filters) => listAll('/api/v1/labels', filters),
-    listEvents: (filters) => listAll('/api/v1/events', filters),
-    getEvent: (eventId) => request(`/api/v1/events/${enc(eventId)}`),
-    getPredictionConfirmation: (predictionId) =>
-      request(`/api/v1/predictions/${enc(predictionId)}/confirmation`),
-    getWeeklyReport: (filters) => request('/api/v1/reports/weekly', filters),
+    health: (options) => request('/health', undefined, options),
+    listNodes: (homeId, options) => listAll('/api/v1/nodes', { home_id: homeId }, options),
+    getNodeStatus: (nodeId, options) => request(`/api/v1/nodes/${enc(nodeId)}/status`, undefined, options),
+    getLatest: (nodeId, options) => request(`/api/v1/nodes/${enc(nodeId)}/latest`, undefined, options),
+    getRecentReadings: (nodeId, options) => request('/api/v1/readings', { node_id: nodeId, limit: 60 }, options),
+    listReadings: (filters, options) => listAll('/api/v1/readings', { limit: 500, ...filters }, options),
+    getReadingsPage: (filters, options) => request('/api/v1/readings', filters, options),
+    getReadingAggregates: (filters, options) => request('/api/v1/readings/aggregate', filters, options),
+    listLabels: (filters, options) => listAll('/api/v1/labels', filters, options),
+    getLabelsPage: (filters, options) => request('/api/v1/labels', filters, options),
+    createLabel: (payload, key) => request('/api/v1/labels', undefined,
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(payload) }),
+    patchLabel: (labelId, payload) => request(`/api/v1/labels/${enc(labelId)}`, undefined,
+      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+    listEvents: (filters, options) => listAll('/api/v1/events', filters, options),
+    getEvent: (eventId, options) => request(`/api/v1/events/${enc(eventId)}`, undefined, options),
+    getPredictionConfirmation: (predictionId, options) =>
+      request(`/api/v1/predictions/${enc(predictionId)}/confirmation`, undefined, options),
+    submitPredictionConfirmation: (predictionId, payload, key) => request(
+      `/api/v1/predictions/${enc(predictionId)}/confirmation`, undefined,
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(payload) },
+    ),
+    getWeeklyReport: (filters, options) => request('/api/v1/reports/weekly', filters, options),
   };
 }
 

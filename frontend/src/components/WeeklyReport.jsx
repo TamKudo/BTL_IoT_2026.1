@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { friendlyError } from '../api/errors.js';
-import { formatDuration, formatVnTime, labelName, vnWeekStart } from '../lib/format.js';
+import { formatDuration, formatNumber, formatVnTime, labelName, vnWeekStart } from '../lib/format.js';
 import {
   coverageText,
   formatIntegral,
@@ -14,15 +14,62 @@ import {
   weekLabel,
 } from '../lib/report.js';
 import { useNodes } from './History.jsx';
+import './analytics.css';
 
 // Trả { report } khi có, { missing: true } khi tuần chưa có báo cáo (404 NO_REPORT).
-export async function loadWeeklyReport(api, filters) {
+export async function loadWeeklyReport(api, filters, options) {
   try {
-    return { report: await api.getWeeklyReport(filters), missing: false };
+    return { report: await api.getWeeklyReport(filters, options), missing: false };
   } catch (error) {
     if (error?.code === 'NO_REPORT') return { report: null, missing: true };
     throw error;
   }
+}
+
+export function SourceChart({ report, metric }) {
+  const max = Math.max(1, ...report.by_source.map((row) => row[metric]));
+  const format = (row) => metric === 'duration_s' ? formatDuration(row[metric])
+    : metric === 'event_count' ? formatNumber(row[metric]) : formatIntegral(row[metric]);
+  return <div className="source-chart" role="img" aria-label="Thống kê nguồn từ Backend">
+    {report.by_source.map((row) => <div key={row.source_label} className="source-chart-row">
+      <span>{labelName(row.source_label)}</span><div className="analytics-bar"><span style={{ width: `${row[metric] / max * 100}%` }} /></div><strong>{format(row)}</strong>
+    </div>)}
+  </div>;
+}
+
+export function RoomReports({ api, homeId, weekStart, rooms, refreshVersion }) {
+  const [enabled, setEnabled] = useState(false);
+  const [state, setState] = useState({ items: [], loading: false });
+  const roomKey = JSON.stringify(rooms);
+  const scope = `${homeId}|${weekStart}`;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    setState({ items: [], loading: true, scope });
+    (async () => {
+      const items = [];
+      for (const room of rooms) {
+        try {
+          const result = await loadWeeklyReport(api, { home_id: homeId, week_start: weekStart, room_id: room }, { signal: controller.signal });
+          items.push({ room, ...result });
+        } catch (error) { items.push({ room, error }); }
+        if (controller.signal.aborted) return;
+      }
+      setState({ items, loading: false, scope });
+    })();
+    return () => controller.abort();
+  }, [api, homeId, weekStart, roomKey, enabled, refreshVersion]);
+  return <section className="card room-reports"><div className="card-head"><h2>Thống kê theo phòng</h2>
+    <button disabled={enabled} onClick={() => setEnabled(true)}>Tải báo cáo các phòng</button></div>
+    <p className="muted small">Đọc báo cáo riêng của Backend; không cộng các phòng thành báo cáo cả hộ.</p>
+    {rooms.length === 0 && <p>Chưa có phòng trong danh mục node.</p>}
+    {state.loading && <p role="status">Đang tải thống kê phòng…</p>}
+    {state.scope === scope && state.items.map((item) => <article key={item.room} className="room-stat">
+      <h3>{item.room}</h3>
+      {item.error ? <p className="error">{friendlyError(item.error)}</p> : item.missing ? <p className="muted">Chưa có báo cáo phòng.</p>
+        : <p>{formatNumber(item.report.total_event_count)} sự kiện · Độ phủ {coverageText(item.report.coverage_ratio)} · PM2.5 tích lũy {formatIntegral(item.report.total_pm25_integral_ug_min_m3)}</p>}
+    </article>)}
+  </section>;
 }
 
 function Tile({ name, value, note }) {
@@ -36,10 +83,11 @@ function Tile({ name, value, note }) {
 }
 
 export function ReportView({ report }) {
+  const [metric, setMetric] = useState('event_count');
   const total = summarize(report);
   const recs = recommendationState(report);
   return (
-    <section className="card">
+    <section className="card analytics-report">
       <div className="card-head">
         <h2>
           {report.room_id ? `Phòng ${report.room_id}` : 'Cả nhà'} · tuần {weekLabel(report.week_start)}
@@ -48,10 +96,16 @@ export function ReportView({ report }) {
       </div>
       <div className="tiles">
         <Tile name="Độ phủ dữ liệu" value={coverageText(report.coverage_ratio)} note="giây có PM2.5 / giây dự kiến" />
-        <Tile name="Số sự kiện" value={total.eventCount} />
+        <Tile name="Số sự kiện" value={formatNumber(total.eventCount)} />
         <Tile name="Thời gian có sự kiện" value={formatDuration(total.durationS)} />
+        <Tile name="PM2.5 tích lũy" value={formatIntegral(total.pm25Total)} note="µg·phút/m³ · không phải PM2.5 trung bình" />
         <Tile name="Chưa xác định nguồn" value={formatDuration(report.unclassified_duration_s)} />
       </div>
+      {report.coverage_ratio !== null && <meter className="coverage-meter" min="0" max="1" value={report.coverage_ratio} aria-label="Độ phủ dữ liệu" />}
+      {total.eventCount === null && <p className="banner warn">Backend chưa gửi totals. Cần cập nhật Backend; Frontend không tự cộng lại số liệu.</p>}
+      <div className="card-head analytics-chart-title"><h3>Phân bố theo nguồn</h3><select aria-label="Chỉ số biểu đồ" value={metric} onChange={(e) => setMetric(e.target.value)}>
+        <option value="event_count">Số sự kiện</option><option value="duration_s">Thời lượng</option><option value="pm25_integral_ug_min_m3">PM2.5 tích lũy</option></select></div>
+      <SourceChart report={report} metric={metric} />
 
       <h3>Khuyến nghị</h3>
       {recs.kind === 'list' ? (
@@ -68,7 +122,7 @@ export function ReportView({ report }) {
       {report.by_source.length === 0 ? (
         <p className="muted">Tuần này không có sự kiện nào.</p>
       ) : (
-        <table className="sources">
+        <table className="sources" tabIndex={0} aria-label="Thống kê nguồn phát thải">
           <thead>
             <tr>
               <th>Nguồn</th>
@@ -112,23 +166,29 @@ export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
   const rooms = [...new Set(nodes.items.map((n) => n.room_id))].sort();
   const isCurrentWeek = weekStart >= vnWeekStart();
+  const scope = JSON.stringify([homeId, weekStart, roomId]);
+  const data = state.scope === scope ? state.data : null;
 
   useEffect(() => {
-    let alive = true;
-    setState((s) => ({ ...s, loading: true, error: null }));
-    loadWeeklyReport(api, reportFilters({ homeId, weekStart, roomId }))
-      .then((data) => alive && setState({ loading: false, data, error: null }))
-      .catch((error) => alive && setState({ loading: false, data: null, error }));
+    const controller = new AbortController();
+    setState({ loading: true, data: null, error: null, scope });
+    loadWeeklyReport(api, reportFilters({ homeId, weekStart, roomId }), { signal: controller.signal })
+      .then((data) => !controller.signal.aborted && setState({ loading: false, data, error: null, scope }))
+      .catch((error) => !controller.signal.aborted && setState({ loading: false, data: null, error, scope }));
     return () => {
-      alive = false;
+      controller.abort();
     };
   }, [api, homeId, weekStart, roomId, reloadKey]);
 
   return (
-    <>
+    <div className="analytics-page">
+      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu (fixture) · Báo cáo không phải dữ liệu thu trực tiếp.</p>}
       <div className="toolbar controls">
         <button onClick={() => setWeekStart(shiftWeek(weekStart, -1))}>◀ Tuần trước</button>
         <strong>{weekLabel(weekStart)}</strong>
+        <label>Chọn tuần<input type="date" value={weekStart} onChange={(e) => {
+          if (e.target.value) setWeekStart(vnWeekStart(new Date(`${e.target.value}T00:00:00Z`)));
+        }} /></label>
         <button disabled={isCurrentWeek} onClick={() => setWeekStart(shiftWeek(weekStart, 1))}>
           Tuần sau ▶
         </button>
@@ -147,14 +207,16 @@ export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
         {state.loading && <span className="muted">Đang tải…</span>}
       </div>
       {state.error && <p className="error">{friendlyError(state.error)}</p>}
-      {state.data?.missing && (
+      {nodes.error && <p className="error">Danh mục phòng: {friendlyError(nodes.error)}</p>}
+      {data?.missing && (
         <p className="muted">
           Chưa có báo cáo cho tuần {weekLabel(weekStart)}
           {roomId ? ` (phòng ${roomId})` : ''}. Báo cáo được tạo sau khi tuần kết thúc.
           {isCurrentWeek && ' Tuần này chưa kết thúc.'}
         </p>
       )}
-      {state.data?.report && <ReportView report={state.data.report} />}
-    </>
+      {data?.report && <ReportView report={data.report} />}
+      <RoomReports api={api} homeId={homeId} weekStart={weekStart} rooms={rooms} refreshVersion={reloadKey} />
+    </div>
   );
 }

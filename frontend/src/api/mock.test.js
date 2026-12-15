@@ -4,6 +4,19 @@ import { createMockApi } from './mock.js';
 describe('createMockApi', () => {
   const api = createMockApi();
 
+  it('trang số đo và nhãn fixture giữ scope và dạng next_cursor', async () => {
+    const readings = await api.getReadingsPage({ home_id: 'H01', room_id: 'R01', node_id: 'N01', limit: 25 });
+    expect(readings.items).toHaveLength(1);
+    expect(readings.next_cursor).toBeNull();
+    expect((await api.getReadingsPage({ home_id: 'other' })).items).toEqual([]);
+    expect((await api.getLabelsPage({ home_id: 'other' })).items).toEqual([]);
+    const labels = await api.getLabelsPage({ home_id: 'H01', room_id: 'R01' });
+    expect(labels.items[0].label_id).toBe('L001');
+    expect(labels.next_cursor).toBeNull();
+    await expect(api.getReadingsPage({ cursor: 'bad' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(api.getLabelsPage({ limit: 501 })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+  });
+
   it('trả cùng dạng dữ liệu với API thật', async () => {
     const nodes = await api.listNodes('H01');
     expect(nodes.items[0].node_id).toBe('N01');

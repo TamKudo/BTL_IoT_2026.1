@@ -1,0 +1,23 @@
+.analytics-page { display: grid; gap: var(--space-4); }
+.analytics-page .card { margin: 0; }
+.analytics-report .tiles { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+.analytics-report .tile { padding: var(--space-4); background: var(--surface-muted); border: 0; }
+.analytics-report .tile-value { font-size: 23px; margin-top: var(--space-2); }
+.analytics-report .tile-note { font-size: 11px; }
+.coverage-meter { width: 100%; height: 14px; margin-top: var(--space-4); accent-color: var(--success); }
+.analytics-chart-title { margin: var(--space-6) 0 var(--space-3); }
+.source-chart { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }
+.source-chart-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(50px, 2fr) minmax(60px, 1fr); gap: var(--space-3); align-items: center; font-size: 13px; }
+.source-chart-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.analytics-bar { height: 10px; background: var(--surface-muted); border-radius: 10px; overflow: hidden; }
+.analytics-bar span { height: 100%; display: block; background: var(--primary); border-radius: inherit; }
+.analytics-report table.sources { margin-top: var(--space-3); font-size: 13px; }
+.analytics-report .recommendations { background: var(--primary-bg); padding: var(--space-4) var(--space-8); border-radius: var(--radius); }
+.room-stat { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+.room-stat h3 { margin: 0; }
+.room-stat p { margin: var(--space-2) 0; font-size: 13px; }
+@media (max-width: 600px) {
+  .source-chart-row { grid-template-columns: 1fr 1fr; }
+  .source-chart-row .analytics-bar { grid-column: 1 / -1; grid-row: auto; }
+  .source-chart-row strong { text-align: left; }
+}

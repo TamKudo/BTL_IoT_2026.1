@@ -5,21 +5,24 @@ export function createPoller({ task, intervalMs, onResult, timers = globalThis }
   let timer = null;
   let stopped = true;
   let running = false;
+  let controller = null;
 
   async function tick() {
     if (stopped || running) return;
     running = true;
+    controller = new AbortController();
     let result;
     try {
-      result = { ok: true, value: await task(), at: new Date() };
+      result = { ok: true, value: await task({ signal: controller.signal }), at: new Date() };
     } catch (error) {
       result = { ok: false, error, at: new Date() };
     }
     try {
       // Đã stop trong lúc chờ (đổi tab, đổi cấu hình) thì bỏ kết quả cũ.
-      if (!stopped) onResult(result);
+      if (!stopped && !controller.signal.aborted) onResult(result);
     } finally {
       running = false;
+      controller = null;
       // Đếm chu kỳ từ lúc lượt trước xong, để backend chậm cũng không bị dồn yêu cầu.
       if (!stopped) timer = timers.setTimeout(tick, intervalMs);
     }
@@ -33,6 +36,7 @@ export function createPoller({ task, intervalMs, onResult, timers = globalThis }
     },
     stop() {
       stopped = true;
+      controller?.abort();
       if (timer !== null) timers.clearTimeout(timer);
       timer = null;
     },

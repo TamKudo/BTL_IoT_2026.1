@@ -114,5 +114,5 @@ export function contextText(context) {
 
 // Các dự đoán LLM có câu hỏi cho người dùng, cần đọc lại câu trả lời qua API xác nhận.
 export function questionPredictionIds(predictions) {
-  return predictions.filter((p) => p.method === 'llm' && p.follow_up_question).map((p) => p.prediction_id);
+  return predictions.filter((p) => p.method === 'llm' && p.follow_up_question?.trim()).map((p) => p.prediction_id);
 }

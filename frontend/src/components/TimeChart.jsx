@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatNumber, formatVnTime, labelName } from '../lib/format.js';
 import { nearestPoint, splitSegments, timeTicks, toIso, valueExtent } from '../lib/history.js';
 
@@ -16,14 +16,20 @@ export const BAND_STYLE = {
 const STRIP_H = 5;
 
 // Biểu đồ một kênh đo theo thời gian: đoạn liền, ngắt khi mất dữ liệu, tô vùng nhãn và sự kiện.
-export function TimeChart({ measurement, points, bands, frame, tickMinutes }) {
+export function TimeChart({ measurement, points, bands, frame, tickMinutes, dateTicks = false }) {
   const [hover, setHover] = useState(null);
   const { fromMs, toMs } = frame;
-  const valid = points.filter((p) => p.v !== null);
-  const extent = valueExtent(valid);
+  const valid = useMemo(() => points.filter((p) => p.v !== null), [points]);
+  const extent = useMemo(() => valueExtent(valid), [valid]);
+  const segments = useMemo(() => splitSegments(points), [points]);
 
   const x = (t) => PAD.left + ((t - fromMs) / (toMs - fromMs)) * PLOT_W;
   const y = (v) => PAD.top + (1 - (v - extent[0]) / (extent[1] - extent[0])) * PLOT_H;
+  const lines = useMemo(() => extent ? segments.map((seg) =>
+    seg.length === 1 ? <circle key={seg[0].t} cx={x(seg[0].t)} cy={y(seg[0].v)} r="2.5" fill="var(--primary)" />
+      : <polyline key={seg[0].t} points={seg.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}
+        fill="none" stroke="var(--primary)" strokeWidth="1.5" />,
+  ) : null, [segments, extent, fromMs, toMs]);
 
   function onMove(evt) {
     const rect = evt.currentTarget.getBoundingClientRect();
@@ -67,8 +73,8 @@ export function TimeChart({ measurement, points, bands, frame, tickMinutes }) {
         {timeTicks(fromMs, toMs, tickMinutes).map((t) => (
           <g key={t}>
             <line x1={x(t)} x2={x(t)} y1={PAD.top} y2={PAD.top + PLOT_H} stroke="#eaeef2" />
-            <text x={x(t)} y={H - 6} textAnchor="middle" className="axis">
-              {formatVnTime(toIso(t), { date: false })}
+            <text x={x(t)} y={H - 6} textAnchor={dateTicks && x(t) > W - 100 ? 'end' : dateTicks && x(t) < 100 ? 'start' : 'middle'} className="axis">
+              {formatVnTime(toIso(t), { date: dateTicks })}
             </text>
           </g>
         ))}
@@ -80,19 +86,7 @@ export function TimeChart({ measurement, points, bands, frame, tickMinutes }) {
             <text x={PAD.left - 6} y={PAD.top + PLOT_H} textAnchor="end" className="axis">
               {formatNumber(extent[0], measurement.digits)}
             </text>
-            {splitSegments(points).map((seg) =>
-              seg.length === 1 ? (
-                <circle key={seg[0].t} cx={x(seg[0].t)} cy={y(seg[0].v)} r="2.5" fill="#1f6feb" />
-              ) : (
-                <polyline
-                  key={seg[0].t}
-                  points={seg.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}
-                  fill="none"
-                  stroke="#1f6feb"
-                  strokeWidth="1.5"
-                />
-              ),
-            )}
+            {lines}
             {hover && <circle cx={x(hover.t)} cy={y(hover.v)} r="3.5" fill="#1f6feb" stroke="#fff" />}
           </>
         ) : (

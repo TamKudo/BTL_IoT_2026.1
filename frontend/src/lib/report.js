@@ -32,11 +32,10 @@ export function reportFilters({ homeId, weekStart, roomId }) {
 }
 
 export function summarize(report) {
-  const rows = report.by_source;
   return {
-    eventCount: rows.reduce((sum, r) => sum + r.event_count, 0),
-    durationS: rows.reduce((sum, r) => sum + r.duration_s, 0),
-    pm25Total: rows.reduce((sum, r) => sum + r.pm25_integral_ug_min_m3, 0),
+    eventCount: report.total_event_count ?? null,
+    durationS: report.total_duration_s ?? null,
+    pm25Total: report.total_pm25_integral_ug_min_m3 ?? null,
   };
 }
 

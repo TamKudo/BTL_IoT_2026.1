@@ -50,17 +50,25 @@ describe('tuần', () => {
 });
 
 describe('số liệu', () => {
-  it('cộng tổng và tính tỷ trọng theo PM2.5 tích lũy', () => {
-    const r = report({ by_source: [row('frying', 3, 1500, 60), row('incense', 1, 300, 20)] });
+  it('đọc totals Backend và tính tỷ trọng hiển thị', () => {
+    const r = report({ total_event_count: 4, total_duration_s: 1800, total_pm25_integral_ug_min_m3: 80,
+      by_source: [row('frying', 3, 1500, 60), row('incense', 1, 300, 20)] });
     expect(summarize(r)).toEqual({ eventCount: 4, durationS: 1800, pm25Total: 80 });
     expect(sourceRows(r).map((x) => x.share)).toEqual([0.75, 0.25]);
     expect(sourceRows(r).map((x) => x.source_label)).toEqual(['frying', 'incense']);
   });
 
   it('tổng PM2.5 bằng 0 thì không chia, tỷ trọng là "—"', () => {
-    const rows = sourceRows(report({ by_source: [row('unknown', 1, 10, 0)] }));
+    const rows = sourceRows(report({ total_pm25_integral_ug_min_m3: 0, by_source: [row('unknown', 1, 10, 0)] }));
     expect(rows[0].share).toBeNull();
     expect(formatShare(rows[0].share)).toBe('—');
+  });
+
+  it('không tự cộng các dòng khi Backend chưa gửi totals', () => {
+    const r = report({ total_event_count: undefined, total_duration_s: undefined, total_pm25_integral_ug_min_m3: undefined });
+    expect(summarize(r)).toEqual({ eventCount: null, durationS: null, pm25Total: null });
+    expect(sourceRows(r)[0].share).toBeNull();
+    expect(summarize(report({ by_source: [] })).eventCount).toBe(1);
   });
 
   it('định dạng đơn vị và độ phủ', () => {

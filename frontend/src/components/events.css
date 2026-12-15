@@ -1,0 +1,54 @@
+.events-page { display: grid; gap: var(--space-4); }
+.events-page > .card { margin: 0; }
+.events-filter h2 { margin-bottom: var(--space-4); }
+.events-filter .controls { gap: var(--space-3); }
+.events-filter .controls label { font-size: 13px; color: var(--muted); }
+.events-filter .controls button { padding: var(--space-2) var(--space-3); }
+.events-list { overflow: hidden; }
+.events-list table { font-size: 13px; }
+.events-list th { color: var(--muted); font-size: 12px; white-space: nowrap; background: var(--surface-muted); }
+.events-list td { vertical-align: top; }
+.event-id-link { color: var(--primary); font-weight: 600; border: 0; padding: 0; background: transparent; }
+.events-loading { padding: var(--space-8); color: var(--muted); background: var(--surface-muted); }
+.event-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(900px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  background: var(--background);
+  color: var(--text);
+  padding: var(--space-6);
+  border: 0;
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.event-drawer::backdrop { background: rgb(0 0 0 / 45%); }
+.event-drawer > .card-head { margin-bottom: var(--space-4); }
+.event-detail { margin: 0; }
+.event-detail > h3 { border-top: 1px solid var(--border); padding-top: var(--space-4); margin-top: var(--space-6); }
+.event-detail .prediction { border-color: var(--primary); padding: var(--space-3) var(--space-4); }
+.event-detail .llm-review { border: 1px solid var(--border); padding: var(--space-4); }
+.event-detail details { margin: var(--space-3) 0; font-size: 13px; }
+.event-detail summary { color: var(--primary); cursor: pointer; }
+.event-detail table.features { margin-top: var(--space-3); font-size: 13px; }
+.event-detail .llm-review > p { line-height: 1.7; }
+.confirmation-form { border-top: 1px solid var(--border); margin-top: var(--space-4); padding-top: var(--space-3); }
+.confirmation-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-3); }
+.confirmation-form legend { font-size: 13px; color: var(--muted); }
+.confirmation-form label { display: grid; gap: var(--space-2); min-width: 0; font-size: 13px; }
+.confirmation-form label:last-child { grid-column: 1 / -1; }
+.confirmation-form input, .confirmation-form select { width: 100%; min-width: 0; }
+.confirmation-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.confirmation-actions button[type='submit'] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.confirmation-actions button[type='submit']:hover { opacity: .9; }
+@media (max-width: 600px) {
+  .event-drawer { padding: var(--space-3); }
+  .event-detail { padding: var(--space-3); }
+  .event-detail .prediction, .event-detail .llm-review { padding: var(--space-2); }
+  .confirmation-form fieldset { grid-template-columns: minmax(0, 1fr); }
+}

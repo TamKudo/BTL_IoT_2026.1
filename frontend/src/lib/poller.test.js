@@ -86,6 +86,21 @@ describe('createPoller', () => {
     expect(task).toHaveBeenCalledTimes(2);
     poller.stop();
   });
+
+  it('aborts pending reads on stop and never publishes a late result', async () => {
+    const pending = deferred();
+    let signal;
+    const onResult = vi.fn();
+    const poller = createPoller({ task: (options) => { signal = options.signal; return pending.promise; }, intervalMs: 1000, onResult });
+    poller.start();
+    expect(signal.aborted).toBe(false);
+    poller.stop();
+    expect(signal.aborted).toBe(true);
+    pending.resolve('late');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(onResult).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe('reducePollState', () => {
