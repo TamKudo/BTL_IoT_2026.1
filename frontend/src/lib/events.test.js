@@ -94,7 +94,7 @@ describe('so với nhãn thật', () => {
   it('khớp, lệch và chưa có nhãn', () => {
     expect(compareWithTruth({ source_label: 'frying' }, [label('frying')]).state).toBe('match');
     const miss = compareWithTruth({ source_label: 'unknown' }, [label('occupied_room')]);
-    expect(miss).toEqual({ state: 'mismatch', text: 'Lệch: nhãn thật là Đông người / bí phòng' });
+    expect(miss).toEqual({ state: 'mismatch', text: 'Lệch: nhãn thực tế là Đông người / bí phòng' });
     expect(compareWithTruth({ source_label: 'frying' }, []).state).toBe('none');
     expect(compareWithTruth(null, [label('frying')]).state).toBe('none');
   });

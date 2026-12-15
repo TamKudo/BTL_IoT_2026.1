@@ -3,6 +3,8 @@ import { requestId } from './confirmation.js';
 
 export const CONTEXT_FLAGS = [['door_open', 'Cửa ra vào'], ['window_open', 'Cửa sổ'], ['fan_on', 'Quạt'], ['hood_on', 'Hút mùi']];
 export const LABEL_STATES = { active: ['active', 'completed', 'cancelled'], completed: ['completed', 'cancelled'], cancelled: [] };
+export const LABEL_STATE_TEXT = { active: 'Đang hoạt động', completed: 'Đã hoàn tất', cancelled: 'Đã hủy' };
+export const LABEL_QUALITY_TEXT = { confirmed: 'Đã xác nhận', uncertain: 'Chưa chắc chắn' };
 export function labelLocalTime(iso) { return new Date(Date.parse(iso) + 7 * 36e5).toISOString().slice(0, 23); }
 export function labelUtcTime(value) {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
@@ -21,7 +23,7 @@ export function labelDraft(label, homeId) {
     occupancy: context.occupancy === null || context.occupancy === undefined ? '' : String(context.occupancy) };
 }
 export function labelPayload(draft, original) {
-  if (![draft.home_id, draft.room_id].every((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id))) throw new Error('Home/Room ID chỉ gồm chữ, số, _ hoặc -, tối đa 64 ký tự.');
+  if (![draft.home_id, draft.room_id].every((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id))) throw new Error('Mã hộ/mã phòng chỉ gồm chữ, số, _ hoặc -, tối đa 64 ký tự.');
   if (!Object.hasOwn(SOURCE_LABELS, draft.source_label) || !['confirmed', 'uncertain'].includes(draft.label_quality)) throw new Error('Chọn nguồn và chất lượng nhãn hợp lệ.');
   const context = {};
   for (const [key] of CONTEXT_FLAGS) {

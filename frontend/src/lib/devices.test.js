@@ -78,7 +78,7 @@ describe('Sensor data đúng nguồn', () => {
     const snapshot = row('a', 'r', true);
     snapshot.status.value.sensor_flags = { sds011: 'error' };
     snapshot.latest = { ok: true, value: { sensor_flags: { sds011: 'ok' } } };
-    expect(sensorReport(snapshot)).toEqual({ flags: { sds011: 'error' }, source: 'Status API' });
+    expect(sensorReport(snapshot)).toEqual({ flags: { sds011: 'error' }, source: 'API trạng thái' });
     snapshot.status.value.sensor_flags = null;
     expect(sensorReport(snapshot).source).toBe('Số đo gần nhất');
     snapshot.latest = { ok: false };

@@ -71,15 +71,15 @@ export function EventList({ events, selectedId, onSelect, nowMs }) {
     <table className="events" tabIndex={0} aria-label="Danh sách sự kiện">
       <thead>
         <tr>
-          <th>Event ID</th><th>Event type</th>
+          <th>Mã sự kiện</th><th>Loại sự kiện</th>
           <th>Bắt đầu</th>
           <th>Thời lượng</th>
           <th>Phòng · nút</th>
           <th>Nguồn dự đoán</th>
           <th>Độ tin cậy</th>
           <th>Quyết định</th>
-          <th>Nhãn thật</th>
-          {hasSeverity && <th>Severity</th>}
+          <th>Nhãn thực tế</th>
+          {hasSeverity && <th>Mức độ nghiêm trọng</th>}
         </tr>
       </thead>
       <tbody>
@@ -137,7 +137,7 @@ function LlmReview({ review, answer, api, onSaved, onReload }) {
         <span className="muted">({review.model_version})</span>
       </p>
       {review.explanation && <p>{review.explanation}</p>}
-      <p className="muted small">{review.prediction_id} · {formatVnTime(review.as_of, { seconds: true })} · review của {review.review_of_prediction_id ?? 'không có bản gốc trong danh sách'}</p>
+      <p className="muted small">{review.prediction_id} · {formatVnTime(review.as_of, { seconds: true })} · lượt đánh giá cho {review.review_of_prediction_id ?? 'bản gốc không có trong danh sách'}</p>
       {review.follow_up_question && (
         <p>
           <strong>Câu hỏi gửi chủ nhà:</strong> {review.follow_up_question}
@@ -162,7 +162,7 @@ function LlmReview({ review, answer, api, onSaved, onReload }) {
       {review.follow_up_question?.trim() && answer?.error === null && !answer.confirmation && (
         <ConfirmationForm api={api} predictionId={review.prediction_id} onSaved={(record, notice) => onSaved(review.prediction_id, record, notice)} />
       )}
-      <details><summary>Snapshot của lượt LLM</summary><FeatureTable features={review.features} /></details>
+      <details><summary>Bộ đặc trưng của lượt LLM</summary><FeatureTable features={review.features} /></details>
     </div>
   );
 }
@@ -172,7 +172,7 @@ export function EventDetail({ data, nowMs, api, onReload }) {
   const [saved, setSaved] = useState({});
   const confirmations = { ...data.confirmations, ...saved };
   const predictions = [...detail.predictions].sort((a, b) => Date.parse(a.as_of) - Date.parse(b.as_of));
-  const truth = labelsError || labelsIncomplete ? { state: 'none', text: 'Chưa đủ ground truth để đối chiếu' }
+  const truth = labelsError || labelsIncomplete ? { state: 'none', text: 'Chưa đủ nhãn thực tế để đối chiếu' }
     : compareWithTruth(finalMlPrediction(predictions), labels);
   const onSaved = (id, record, notice) => setSaved((s) => ({ ...s, [id]: { confirmation: record, error: null, notice } }));
   return (
@@ -189,10 +189,10 @@ export function EventDetail({ data, nowMs, api, onReload }) {
         {detail.end_at === null ? 'đang diễn ra' : `kết thúc ${formatVnTime(detail.end_at, { seconds: true })}`} · dài{' '}
         {formatDuration(eventDurationS(detail, nowMs))}
       </p>
-      <p>Home {detail.home_id} · Event type: {detail.event_type ?? '—'} · Trạng thái: {detail.status === 'ongoing' ? 'Đang diễn ra' : detail.status === 'closed' ? 'Đã đóng' : '—'}</p>
-      <p className="muted">Source label ML: {labelName(finalMlPrediction(predictions)?.source_label)} · <a href={`#devices/${encodeURIComponent(detail.node_id)}`}>Xem node hiện tại</a></p>
+      <p>Hộ {detail.home_id} · Loại sự kiện: {detail.event_type ?? '—'} · Trạng thái: {detail.status === 'ongoing' ? 'Đang diễn ra' : detail.status === 'closed' ? 'Đã đóng' : '—'}</p>
+      <p className="muted">Nhãn nguồn do ML dự đoán: {labelName(finalMlPrediction(predictions)?.source_label)} · <a href={`#devices/${encodeURIComponent(detail.node_id)}`}>Xem thiết bị</a></p>
 
-      <h3>Nhãn thật (chủ nhà ghi)</h3>
+      <h3>Nhãn thực tế do người dùng ghi nhận</h3>
       {labelsIncomplete && <p className="banner warn">Chưa tải đủ nhãn gắn với sự kiện. Không dùng danh sách thiếu để kết luận khớp/lệch.</p>}
       {labelsError ? (
         <p className="error">{friendlyError(labelsError)}</p>
@@ -208,7 +208,7 @@ export function EventDetail({ data, nowMs, api, onReload }) {
         </ul>
       )}
 
-      <h3>Prediction timeline · ML predictions & LLM review</h3>
+      <h3>Diễn tiến dự đoán · mô hình ML và đánh giá LLM</h3>
       {groupPredictions(predictions).map(({ prediction: p, reviews }) => (
         <div key={p.prediction_id} className="prediction">
           <p>
@@ -217,7 +217,7 @@ export function EventDetail({ data, nowMs, api, onReload }) {
           </p>
           <p className="muted small">{p.prediction_id} · {formatVnTime(p.as_of, { seconds: true })}</p>
           {p.method !== 'llm' && p.explanation && <p>{p.explanation}</p>}
-          {p.method !== 'llm' && <details><summary>Snapshot tại mốc dự đoán</summary><FeatureTable features={p.features} /></details>}
+          {p.method !== 'llm' && <details><summary>Bộ đặc trưng tại mốc dự đoán</summary><FeatureTable features={p.features} /></details>}
           {p.method === 'llm' && <LlmReview review={p} answer={confirmations[p.prediction_id]} api={api} onSaved={onSaved} onReload={onReload} />}
           {reviews.map((r) => (
             <LlmReview key={r.prediction_id} review={r} answer={confirmations[r.prediction_id]} api={api} onSaved={onSaved} onReload={onReload} />
@@ -226,8 +226,8 @@ export function EventDetail({ data, nowMs, api, onReload }) {
       ))}
       {detail.predictions.length === 0 && <p className="muted">Chưa có dự đoán nào.</p>}
 
-      <h3>Sensor information · Snapshot đặc trưng</h3>
-      <p className="muted small">{detail.features ? `features_v1 · as_of ${formatVnTime(detail.features.as_of, { seconds: true })}` : 'Chưa có snapshot'} · Event API không cung cấp sensor_flags hoặc số đo thô theo sự kiện.</p>
+      <h3>Thông tin cảm biến · Đặc trưng tại thời điểm sự kiện</h3>
+      <p className="muted small">{detail.features ? `Bộ đặc trưng phiên bản 1 · thời điểm ${formatVnTime(detail.features.as_of, { seconds: true })}` : 'Chưa có dữ liệu đặc trưng'} · API sự kiện không cung cấp cờ trạng thái cảm biến hoặc số đo thô theo sự kiện.</p>
       <FeatureTable features={detail.features} />
     </section>
   );
@@ -260,7 +260,7 @@ function EventDrawer({ eventId, state, api, onClose, onReload }) {
   }, []);
   return <dialog className="event-drawer" ref={ref} aria-label={`Chi tiết sự kiện ${eventId}`}
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
-    <div className="card-head"><strong>Event Detail</strong><button onClick={onClose} autoFocus>Đóng chi tiết</button></div>
+    <div className="card-head"><strong>Chi tiết sự kiện</strong><button onClick={onClose} autoFocus>Đóng chi tiết</button></div>
     {state.loading && <p role="status">Đang tải chi tiết…</p>}
     {state.error && <p className="error">{friendlyError(state.error)} <button onClick={onReload}>Thử lại</button></p>}
     {state.data?.detail.event_id === eventId && <EventDetail key={eventId} data={state.data} nowMs={Date.now()} api={api} onReload={onReload} />}
@@ -292,11 +292,11 @@ export function Events({ api, homeId, defaultRange = '7d' }) {
 
   return (
     <div className="events-page">
-      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu (fixture) · Không phải sự kiện trực tiếp.</p>}
+      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu · Không phải sự kiện trực tiếp.</p>}
       <section className="card events-filter">
-      <h2>Events & AI Predictions</h2>
+      <h2>Sự kiện và dự đoán AI</h2>
       <div className="toolbar controls">
-        <label>Home <select value={scopeHome} onChange={(e) => { setScopeHome(e.target.value); setRoomId(''); setSelectedId(null); }}>
+        <label>Hộ <select value={scopeHome} onChange={(e) => { setScopeHome(e.target.value); setRoomId(''); setSelectedId(null); }}>
           {homes.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>
         <span>
           {EVENT_RANGES.map((r) => (
@@ -333,7 +333,7 @@ export function Events({ api, homeId, defaultRange = '7d' }) {
         </span>
       </div>
       {nodes.error && <p className="error">Không tải được danh mục phòng: {friendlyError(nodes.error)}</p>}
-      <p className="muted small">Severity và event_type chưa được Backend cung cấp. Source label và prediction status là dữ liệu từ từng phương pháp ML/LLM.</p>
+      <p className="muted small">Backend hiện chưa cung cấp mức độ nghiêm trọng hoặc loại sự kiện. Nhãn nguồn và trạng thái dự đoán lấy từ từng phương pháp ML/LLM.</p>
       </section>
       {list.error && <p className="error">{friendlyError(list.error)}</p>}
       {list.loading && <div className="card events-loading" role="status">Đang tải sự kiện…</div>}

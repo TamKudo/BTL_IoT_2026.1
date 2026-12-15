@@ -21,7 +21,7 @@ export const SOURCE_LABELS = {
 export const MEASUREMENTS = [
   { key: 'pm25', name: 'PM2.5', unit: 'µg/m³', digits: 0, sensor: 'sds011' },
   { key: 'pm10', name: 'PM10', unit: 'µg/m³', digits: 0, sensor: 'sds011' },
-  { key: 'voc_raw', name: 'VOC raw', unit: 'ticks', digits: 0, sensor: 'sgp40' },
+  { key: 'voc_raw', name: 'VOC thô', unit: 'ticks', digits: 0, sensor: 'sgp40' },
   { key: 'co2', name: 'CO₂', unit: 'ppm', digits: 0, sensor: 'scd40' },
   { key: 'temperature', name: 'Nhiệt độ', unit: '°C', digits: 1, sensor: 'scd40' },
   { key: 'humidity', name: 'Độ ẩm', unit: '%RH', digits: 1, sensor: 'scd40' },

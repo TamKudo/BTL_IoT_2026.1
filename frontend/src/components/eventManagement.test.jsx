@@ -13,8 +13,8 @@ describe('Events management', () => {
   it('không tạo severity hay event type khi Backend không cung cấp', async () => {
     const list = await api.listEvents();
     const html = renderToStaticMarkup(<EventList events={list.items} nowMs={NOW} onSelect={() => {}} />);
-    expect(html).toContain('Event ID');
-    expect(html).toContain('Event type');
+    expect(html).toContain('Mã sự kiện');
+    expect(html).toContain('Loại sự kiện');
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).not.toContain('<th>Severity</th>');
     expect(html).not.toContain('Critical');
@@ -30,9 +30,9 @@ describe('Events management', () => {
       }
       expect(html).toContain(answer === false ? 'Trả lời:</strong> Không' : 'Trả lời:</strong> 0');
       expect(html).not.toContain('Gửi phản hồi');
-      expect(html).toContain('Snapshot tại mốc dự đoán');
-      expect(html).toContain('Snapshot của lượt LLM');
-      expect(html).toContain('Sensor information');
+      expect(html).toContain('Bộ đặc trưng tại mốc dự đoán');
+      expect(html).toContain('Bộ đặc trưng của lượt LLM');
+      expect(html).toContain('Thông tin cảm biến');
     }
   });
   it('chặn form khi chưa đọc được confirmation; phần khác vẫn hiển thị', async () => {
@@ -50,7 +50,7 @@ describe('Events management', () => {
     expect(filters.home_id).toBe(data.detail.home_id);
     expect(data.labelsIncomplete).toBe(true);
     const html = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} />);
-    expect(html).toContain('Chưa đủ ground truth để đối chiếu');
+    expect(html).toContain('Chưa đủ nhãn thực tế để đối chiếu');
     expect(html).not.toContain('Lệch:');
   });
   it('câu hỏi chỉ có khoảng trắng không được gửi xác nhận', () => {
@@ -64,7 +64,7 @@ describe('Events management', () => {
 describe('Confirmation form', () => {
   it('fixture chỉ xem, không có form ghi', () => {
     const html = renderToStaticMarkup(<ConfirmationForm api={api} predictionId="p" onSaved={() => {}} />);
-    expect(html).toContain('Chế độ fixture chỉ xem');
+    expect(html).toContain('Chế độ dữ liệu mẫu chỉ xem');
     expect(html).not.toContain('<form');
   });
   it('kiểu trả lời và nhãn nguồn là lựa chọn riêng, mặc định text', () => {

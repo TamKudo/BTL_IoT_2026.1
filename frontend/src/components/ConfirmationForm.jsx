@@ -13,7 +13,7 @@ export function ConfirmationForm({ api, predictionId, onSaved }) {
   const operation = useRef(null);
   const inFlight = useRef(false);
   if (!api) return null;
-  if (api.mode !== 'api') return <p className="muted small">Chế độ fixture chỉ xem. Kết nối Backend thật để gửi phản hồi.</p>;
+  if (api.mode !== 'api') return <p className="muted small">Chế độ dữ liệu mẫu chỉ xem. Kết nối Backend thật để gửi phản hồi.</p>;
 
   async function checkExisting() {
     const result = await api.getPredictionConfirmation(predictionId);
@@ -49,7 +49,7 @@ export function ConfirmationForm({ api, predictionId, onSaved }) {
     finally { inFlight.current = false; setBusy(false); }
   }
   return <form className="confirmation-form" onSubmit={submit}>
-    <p className="muted small">Chỉ gửi một lần cho câu hỏi này. Phản hồi được lưu riêng với ML và ground truth.</p>
+    <p className="muted small">Chỉ gửi một lần cho câu hỏi này. Phản hồi được lưu riêng với dự đoán ML và nhãn thực tế.</p>
     <fieldset disabled={busy || Boolean(operation.current)}>
       <legend>Phản hồi của bạn</legend>
       <label>Kiểu trả lời<select value={type} onChange={(e) => { setType(e.target.value); setValue(''); }}>

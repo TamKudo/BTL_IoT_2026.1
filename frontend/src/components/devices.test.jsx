@@ -16,14 +16,14 @@ describe('Devices UI', () => {
     const props = { api, homeId: 'H01', pollMs: 5000 };
     expect(renderToStaticMarkup(<DeviceList {...props} />)).toContain('Đang tải thiết bị');
     polling.mockReturnValue({ ...initial, loading: false, data: { items: [] } });
-    expect(renderToStaticMarkup(<DeviceList {...props} />)).toContain('chưa có node được đăng ký');
+    expect(renderToStaticMarkup(<DeviceList {...props} />)).toContain('chưa đăng ký nút đo nào');
     polling.mockReturnValue({ ...initial, loading: false, error: new ApiError(0, 'NETWORK_ERROR', 'Network error') });
     expect(renderToStaticMarkup(<DeviceList {...props} />)).toContain('Không kết nối được');
   });
   it('card có metadata, bộ lọc và link chi tiết theo ID thực', async () => {
     polling.mockReturnValue({ ...initial, loading: false, data: await loadDevices(api, 'H01') });
     const html = renderToStaticMarkup(<Devices api={api} homeId="H01" pollMs={5000} />);
-    for (const text of ['Home H01', 'Room R01', 'Last seen', 'Sensor health', 'SDS011', 'SGP40', 'SCD40', 'All', 'Online', 'Offline']) expect(html).toContain(text);
+    for (const text of ['Hộ H01', 'Phòng R01', 'Ghi nhận gần nhất', 'Tình trạng cảm biến', 'SDS011', 'SGP40', 'SCD40', 'Tất cả', 'Trực tuyến', 'Ngoại tuyến']) expect(html).toContain(text);
     expect(html).toContain('href="#devices/N01"');
     expect(html).toContain('Không phải thiết bị đang kết nối thực tế');
   });
@@ -43,18 +43,18 @@ describe('Devices UI', () => {
   it('detail hiện giờ nhận, giờ đo, mẫu SCD40 và lịch sử đúng node', async () => {
     polling.mockReturnValue({ ...initial, loading: false, data: await loadDevice(api, 'H01', 'N01') });
     const html = renderToStaticMarkup(<DeviceDetail api={api} homeId="H01" nodeId="N01" pollMs={5000} />);
-    for (const text of ['Device Detail · N01', 'Backend nhận số đo', 'Thời điểm đo', 'Mẫu SCD40', 'Node History · N01', '15 phút', '1 giờ', '6 giờ']) expect(html).toContain(text);
+    for (const text of ['Chi tiết thiết bị · N01', 'Backend nhận số đo', 'Thời điểm đo', 'Mẫu SCD40', 'Lịch sử số đo · N01', '15 phút', '1 giờ', '6 giờ']) expect(html).toContain(text);
     expect(html).toContain('href="#devices"');
   });
   it('node không tìm thấy không có thông tin/biểu đồ của node khác', () => {
     polling.mockReturnValue({ ...initial, loading: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy node' } });
     const html = renderToStaticMarkup(<DeviceDetail api={api} homeId="H01" nodeId="missing" pollMs={5000} />);
     expect(html).toContain('Không tìm thấy node');
-    expect(html).not.toContain('Node History');
+    expect(html).not.toContain('Lịch sử số đo');
   });
   it('lịch sử loading và nút đi đến mẫu mới nhất an toàn khi chưa có timestamp', () => {
     const html = renderToStaticMarkup(<DeviceHistory api={api} nodeId="dynamic" latestTimestamp={null} />);
-    expect(html).toContain('Đang tải lịch sử node');
+    expect(html).toContain('Đang tải lịch sử số đo');
     expect(html).toContain('<button disabled="">Tới số đo mới nhất');
   });
 });

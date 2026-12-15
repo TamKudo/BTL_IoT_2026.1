@@ -16,7 +16,7 @@ describe('NodeCard', () => {
   it('hiện đủ 6 số đo khi mọi cảm biến ok', () => {
     const html = render({ ok: true, value: rest.node_status }, { ok: true, value: telemetry.valid });
 
-    expect(html).toContain('Online');
+    expect(html).toContain('Trực tuyến');
     expect(html).toContain('25.000');
     expect(html).toContain('62,1');
     expect(html).not.toContain('tile-note');

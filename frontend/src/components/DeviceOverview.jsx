@@ -74,7 +74,7 @@ export function Overview({ api, homeId, pollMs }) {
         </p>
       )}
       {error && !data && <p className="error">{friendlyError(error)}</p>}
-      {!loading && data?.length === 0 && <p>Hộ {homeId} chưa có nút nào.</p>}
+      {!loading && data?.length === 0 && <p>Hộ {homeId} chưa có nút đo nào.</p>}
       {data?.map((snapshot) => (
         <NodeCard key={snapshot.node.node_id} snapshot={snapshot} now={now} />
       ))}

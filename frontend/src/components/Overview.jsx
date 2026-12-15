@@ -82,9 +82,9 @@ export function Overview({ api, homeId, pollMs, backend, onRefreshBackend }) {
   const updatedText = updatedAt ? formatVnTime(updatedAt.toISOString(), { seconds: true, date: false }) : null;
   const statusText = updatedText ? `Cập nhật lúc ${updatedText}` : loading ? 'Đang tải…' : 'Chưa lấy được dữ liệu';
   const stats = [
-    ['Total Nodes', data ? counts.total : '—'], ['Online Nodes', data ? counts.online : '—'],
-    ['Offline Nodes', data ? counts.offline : '—'],
-    ['Active Events', events.data ? `${counts.active}${events.data.truncated ? '+' : ''}` : '—'],
+    ['Tổng số nút đo', data ? counts.total : '—'], ['Đang trực tuyến', data ? counts.online : '—'],
+    ['Ngoại tuyến', data ? counts.offline : '—'],
+    ['Sự kiện đang diễn ra', events.data ? `${counts.active}${events.data.truncated ? '+' : ''}` : '—'],
   ];
   function refreshDashboard() {
     refresh();
@@ -97,35 +97,35 @@ export function Overview({ api, homeId, pollMs, backend, onRefreshBackend }) {
     <div className="overview-dashboard">
       <header className="overview-heading">
         <div>
-          <p className="eyebrow">{api.mode === 'mock' ? 'FIXTURE PREVIEW' : 'LIVE MONITORING'} · {homeId}</p><h1>Overview</h1>
+          <p className="eyebrow">{api.mode === 'mock' ? 'XEM DỮ LIỆU MẪU' : 'ĐANG GIÁM SÁT'} · {homeId}</p><h1>Tổng quan</h1>
           <p className="muted">Không khí trong nhà, thiết bị và sự kiện trong một góc nhìn.</p>
         </div>
         <div className="overview-update">
           <span className={`badge ${backend?.tone ?? 'unknown'}`}>{backend?.text ?? 'Backend: chưa kiểm tra'}</span>
-          <small className="muted">{statusText} · {Math.round(pollMs / 1000)}s/lượt</small>
-          <button onClick={refreshDashboard}><RefreshCw size={15} /> Refresh</button>
+          <small className="muted">{statusText} · {Math.round(pollMs / 1000)} giây/lượt</small>
+          <button onClick={refreshDashboard}><RefreshCw size={15} /> Làm mới</button>
         </div>
       </header>
-      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu (fixture) · Không phải số đo trực tiếp. Biểu đồ lịch sử gộp mẫu cần Backend thật.</p>}
+      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu · Không phải số đo trực tiếp. Biểu đồ lịch sử gộp mẫu cần Backend thật.</p>}
       {error && data && (
         <p className="banner warn">
           Không cập nhật được: {friendlyError(error)} Đang hiển thị số liệu lúc {updatedText}.
         </p>
       )}
       {error && !data && <p className="error">{friendlyError(error)}</p>}
-      {loading && <div className="overview-skeleton" role="status" aria-label="Đang tải Dashboard">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}<span>Đang tải Dashboard…</span>
+      {loading && <div className="overview-skeleton" role="status" aria-label="Đang tải tổng quan">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}<span>Đang tải tổng quan…</span>
       </div>}
-      <section className="system-grid" aria-label="System Overview">
+      <section className="system-grid" aria-label="Tổng quan hệ thống">
         {stats.map(([name, value]) => <article className="card system-stat" key={name}>
           <span className="stat-icon"><Cpu size={19} /></span>
           <div><p className="muted">{name}</p><strong>{value}</strong></div>
         </article>)}
       </section>
-      {counts.unknown > 0 && <p className="banner warn">{counts.unknown} node chưa đọc được trạng thái; không tính là Offline.</p>}
-      {!loading && data?.length === 0 && <section className="card overview-empty"><Wind size={32} /><h2>Chưa có thiết bị</h2><p>Hộ {homeId} chưa có nút nào. Đăng ký node và kết nối MQTT để bắt đầu.</p></section>}
+      {counts.unknown > 0 && <p className="banner warn">Chưa đọc được trạng thái của {counts.unknown} nút đo; không tính là ngoại tuyến.</p>}
+      {!loading && data?.length === 0 && <section className="card overview-empty"><Wind size={32} /><h2>Chưa có thiết bị</h2><p>Hộ {homeId} chưa có nút đo nào. Đăng ký thiết bị và kết nối MQTT để bắt đầu.</p></section>}
       <section aria-labelledby="air-metrics-heading">
-        <div className="section-heading"><div><h2 id="air-metrics-heading">Air Quality Metrics</h2><p className="muted">Số đo của từng node · không lấy trung bình giữa các phòng</p></div>
+        <div className="section-heading"><div><h2 id="air-metrics-heading">Chỉ số chất lượng không khí</h2><p className="muted">Số đo của từng nút · không lấy trung bình giữa các phòng</p></div>
           <label>Thiết bị <select value={selectedId ?? ''} disabled={!selected} onChange={(e) => setNodeId(e.target.value)}>
             {snapshots.map((s) => <option key={s.node.node_id} value={s.node.node_id}>{s.node.node_id} · {s.node.room_id}</option>)}
           </select></label>
@@ -136,16 +136,16 @@ export function Overview({ api, homeId, pollMs, backend, onRefreshBackend }) {
           const value = selected?.latest.ok ? selected.latest.value[m.key] : null;
           const values = recentValues(selected, m);
           return <article key={m.key} className={`card metric-card tone-${state.tone} ${['pm25', 'co2'].includes(m.key) ? 'metric-featured' : ''}`}>
-            <div className="card-head"><span className="metric-label">{m.key === 'voc_raw' ? 'VOC raw' : m.name}</span><Icon size={22} /></div>
+            <div className="card-head"><span className="metric-label">{m.key === 'voc_raw' ? 'VOC thô' : m.name}</span><Icon size={22} /></div>
             <p className="metric-number">{formatNumber(value, m.digits)} <span>{value !== null && value !== undefined ? m.unit : ''}</span></p>
             <span className={`badge ${state.tone}`}>{state.text}</span>
             <MetricChart mini measurement={m} points={values.map((v, i) => ({ t: i * 1000, v }))} />
-            <small className="muted">{m.sensor.toUpperCase()} · {m.key === 'voc_raw' ? 'Raw ticks, không phải ppb' : 'Mẫu gần nhất'} · {selected?.latest.ok ? formatVnTime(selected.latest.value.timestamp, { seconds: true, date: false }) : '—'}</small>
+            <small className="muted">{m.sensor.toUpperCase()} · {m.key === 'voc_raw' ? 'Giá trị ticks thô, không phải ppb' : 'Mẫu gần nhất'} · {selected?.latest.ok ? formatVnTime(selected.latest.value.timestamp, { seconds: true, date: false }) : '—'}</small>
           </article>;
         })}</div>
       </section>
       <section className="card sensor-history" aria-labelledby="sensor-trends-heading">
-        <div className="section-heading"><div><h2 id="sensor-trends-heading">Sensor Trends</h2><p className="muted">{selectedId ?? 'Chưa chọn node'} · trung bình mỗi {range.bucket / 60} phút · khoảng trống là thiếu dữ liệu</p></div>
+        <div className="section-heading"><div><h2 id="sensor-trends-heading">Diễn biến số đo</h2><p className="muted">{selectedId ?? 'Chưa chọn nút đo'} · trung bình mỗi {range.bucket / 60} phút · khoảng trống là thiếu dữ liệu</p></div>
           <div className="range-buttons" aria-label="Khoảng lịch sử">{TREND_RANGES.map((r, i) => (
             <button key={r.hours} aria-pressed={rangeId === i} className={rangeId === i ? 'active' : ''} onClick={() => setRangeId(i)}>{r.name}</button>
           ))}</div>
@@ -162,25 +162,25 @@ export function Overview({ api, homeId, pollMs, backend, onRefreshBackend }) {
           </div>}
       </section>
       <section aria-labelledby="device-monitoring-heading">
-        <div className="section-heading"><div><h2 id="device-monitoring-heading">Device Monitoring</h2><p className="muted">Kết nối và chất lượng dữ liệu theo từng node</p></div><a href="#devices">All Devices <ArrowUpRight size={15} /></a></div>
+        <div className="section-heading"><div><h2 id="device-monitoring-heading">Theo dõi thiết bị</h2><p className="muted">Kết nối và chất lượng dữ liệu của từng nút đo</p></div><a href="#devices">Tất cả thiết bị <ArrowUpRight size={15} /></a></div>
         <div className="device-grid">{snapshots.map((s) => {
           const state = connectionState(s.status.ok ? s.status.value : null);
           return <article className="card device-monitor" key={s.node.node_id}>
-            <div className="card-head"><h3><Cpu size={18} /> {s.node.node_id}</h3><span className={`badge ${state.tone}`}>{state.text}</span></div><p className="muted">Room {s.node.room_id} · Last seen: {s.status.ok ? formatAgo(s.status.value.last_seen_at, now) : 'Chưa rõ'}</p>
+            <div className="card-head"><h3><Cpu size={18} /> {s.node.node_id}</h3><span className={`badge ${state.tone}`}>{state.text}</span></div><p className="muted">Phòng {s.node.room_id} · Ghi nhận gần nhất: {s.status.ok ? formatAgo(s.status.value.last_seen_at, now) : 'Chưa rõ'}</p>
             {!s.latest.ok && <p className="warn-text">{friendlyError(s.latest.error)}</p>}
             <dl className="device-readings">{MEASUREMENTS.map((m) => <div key={m.key}><dt>{m.name}</dt><dd>{formatNumber(s.latest.ok ? s.latest.value[m.key] : null, m.digits)} <small>{m.unit}</small></dd></div>)}</dl>
             <div className="sensor-row">{SENSORS.map((sensor) => {
               const flag = sensorState(s.latest.ok ? s.latest.value.sensor_flags : s.status.value?.sensor_flags, sensor.key);
               return <span key={sensor.key}>{sensor.name} <span className={`badge ${flag.tone}`}>{flag.text}</span></span>;
             })}</div>
-            <a className="devices-view-link" href={`#devices/${encodeURIComponent(s.node.node_id)}`}>View Details <ArrowUpRight size={15} /></a>
+            <a className="devices-view-link" href={`#devices/${encodeURIComponent(s.node.node_id)}`}>Xem chi tiết <ArrowUpRight size={15} /></a>
           </article>;
         })}</div>
       </section>
       <section className="card overview-alerts" aria-labelledby="alert-center-heading">
-        <div className="section-heading"><div><h2 id="alert-center-heading">Alert Center</h2><p className="muted">Sự kiện giao với 1 giờ gần nhất · trạng thái event không phải xác nhận đã xử lý</p></div><a href="#events">View All <ArrowUpRight size={15} /></a></div>
+        <div className="section-heading"><div><h2 id="alert-center-heading">Trung tâm cảnh báo</h2><p className="muted">Sự kiện trong 1 giờ gần nhất · trạng thái sự kiện không đồng nghĩa với đã xử lý</p></div><a href="#events">Xem tất cả <ArrowUpRight size={15} /></a></div>
         {events.error && <p className="error">Không đọc được sự kiện: {friendlyError(events.error)}</p>}
-        {events.data?.truncated && <p className="banner warn">Danh sách sự kiện đã bị giới hạn; Active Events là số tối thiểu.</p>}
+        {events.data?.truncated && <p className="banner warn">Danh sách sự kiện đã bị giới hạn; số sự kiện đang diễn ra là mức tối thiểu.</p>}
         {events.loading && <p role="status">Đang tải sự kiện…</p>}
         {recentEvents.slice(0, 5).map((event) => <article className="event-notice" key={event.event_id}>
           <Activity size={18} />

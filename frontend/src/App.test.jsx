@@ -45,23 +45,23 @@ describe('Application layout', () => {
   it.each(PAGES.map((page) => [page.id, page.name]))('mở được route %s và đánh dấu menu', (id, name) => {
     window.location.hash = `#${id}`;
     const html = renderToStaticMarkup(<App />);
-    expect(html).toContain(`<h1>${id === 'overview' ? 'Overview' : name}</h1>`);
+    expect(html).toContain(`<h1>${name}</h1>`);
     expect(html).toContain(`aria-current="page" aria-label="${name}"`);
     expect(html).toContain('Điều hướng chính');
     expect(html).toContain('Làm mới trang và kiểm tra Backend');
-    expect(html).toContain('Bật Dark Mode');
+    expect(html).toContain('Bật giao diện tối');
   });
 
   it('không báo Backend online dựa trên chế độ hoặc trạng thái node', () => {
     const html = renderToStaticMarkup(<App />);
-    expect(html).toContain(config.useMock ? 'Backend: không kiểm tra (fixture)' : 'Backend: đang kiểm tra…');
+    expect(html).toContain(config.useMock ? 'Backend: không kiểm tra (dữ liệu mẫu)' : 'Backend: đang kiểm tra…');
     expect(html).not.toContain('Backend: đã kết nối');
-    expect(html).toContain('Last updated (Backend)');
+    expect(html).toContain('Backend cập nhật lần cuối');
   });
 
   it('khôi phục theme tối trước render', () => {
     document.documentElement.dataset.theme = 'dark';
-    expect(renderToStaticMarkup(<App />)).toContain('Bật Light Mode');
+    expect(renderToStaticMarkup(<App />)).toContain('Bật giao diện sáng');
   });
 
   it('áp dụng theme tức thì và lưu lựa chọn', () => {
@@ -74,24 +74,24 @@ describe('Application layout', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
-  it('route lạ về Dashboard, hỗ trợ hash có dấu /', () => {
+  it('route lạ về Tổng quan, hỗ trợ hash có dấu /', () => {
     expect(pageFromHash('#missing')).toBe('overview');
     expect(pageFromHash('')).toBe('overview');
     expect(pageFromHash('#/events')).toBe('events');
     expect(pageFromHash('#devices/dynamic-node')).toBe('devices');
   });
 
-  it('deep link thiết bị giữ menu Devices active và node ID trong breadcrumb', () => {
+  it('deep link thiết bị giữ menu Thiết bị active và mã nút đo trong breadcrumb', () => {
     window.location.hash = '#devices/device_test-42';
     const html = renderToStaticMarkup(<App />);
-    expect(html).toContain('Device Detail · device_test-42');
-    expect(html).toContain('aria-current="page" aria-label="Devices"');
+    expect(html).toContain('Chi tiết thiết bị · device_test-42');
+    expect(html).toContain('aria-current="page" aria-label="Thiết bị"');
     expect(html).toContain('class="device-route-id"');
   });
 
   it('Labels có trạng thái chờ, không giả vờ có dữ liệu', () => {
     const html = renderToStaticMarkup(<Labels api={createMockApi()} homeId="H01" />);
     expect(html).toContain('Đang tải nhãn');
-    expect(html).toContain('chỉ để xem. Kết nối Backend thật để tạo/sửa.');
+    expect(html).toContain('chỉ để xem. Kết nối Backend thật để tạo hoặc sửa nhãn.');
   });
 });

@@ -28,7 +28,7 @@ export const FEATURES = [
   { key: 'pm25_slope', name: 'Tốc độ tăng PM2.5', unit: 'µg/m³/giây', digits: 2 },
   { key: 'pm10_peak', name: 'Đỉnh PM10', unit: 'µg/m³', digits: 0 },
   { key: 'pm25_pm10_ratio', name: 'Tỷ lệ đỉnh PM2.5/PM10', unit: '', digits: 2 },
-  { key: 'voc_raw_delta', name: 'Chênh lệch VOC raw (âm = VOC tăng)', unit: 'ticks', digits: 0 },
+  { key: 'voc_raw_delta', name: 'Chênh lệch VOC thô (âm = VOC tăng)', unit: 'ticks', digits: 0 },
   { key: 'co2_delta', name: 'CO₂ tăng', unit: 'ppm', digits: 0 },
   { key: 'temperature_delta', name: 'Nhiệt độ tăng', unit: '°C', digits: 1 },
   { key: 'humidity_delta', name: 'Độ ẩm tăng', unit: '%RH', digits: 1 },
@@ -81,11 +81,11 @@ export function finalMlPrediction(predictions) {
 
 // So nhãn dự đoán với các nhãn thật (label_sessions) gắn với sự kiện.
 export function compareWithTruth(prediction, labels) {
-  if (labels.length === 0) return { state: 'none', text: 'Chưa có nhãn thật để đối chiếu' };
+  if (labels.length === 0) return { state: 'none', text: 'Chưa có nhãn thực tế để đối chiếu' };
   if (!prediction) return { state: 'none', text: 'Chưa có dự đoán ML' };
   const truth = labels.map((l) => l.source_label);
-  if (truth.includes(prediction.source_label)) return { state: 'match', text: 'Khớp nhãn thật' };
-  return { state: 'mismatch', text: `Lệch: nhãn thật là ${truth.map(labelName).join(', ')}` };
+  if (truth.includes(prediction.source_label)) return { state: 'match', text: 'Khớp nhãn thực tế' };
+  return { state: 'mismatch', text: `Lệch: nhãn thực tế là ${truth.map(labelName).join(', ')}` };
 }
 
 export function answerText(answer) {

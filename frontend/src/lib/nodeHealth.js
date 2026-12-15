@@ -8,9 +8,9 @@ const FLAG_TONE = { ok: 'ok', warming_up: 'warn', stale: 'warn', error: 'off' };
 
 export function connectionState(status) {
   if (!status) return { tone: 'unknown', text: 'Chưa rõ' };
-  if (status.online) return { tone: 'ok', text: 'Online' };
+  if (status.online) return { tone: 'ok', text: 'Trực tuyến' };
   if (status.last_seen_at === null) return { tone: 'off', text: 'Chưa từng kết nối' };
-  return { tone: 'off', text: 'Offline' };
+  return { tone: 'off', text: 'Ngoại tuyến' };
 }
 
 export function sensorState(flags, sensorKey) {

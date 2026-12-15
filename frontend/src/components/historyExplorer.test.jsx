@@ -11,11 +11,11 @@ const reading = { home_id: 'home', room_id: 'room', node_id: 'node', boot_id: 'b
 describe('History Explorer', () => {
   it('bộ lọc hợp lệ, Apply/Reset và loading; fixture có thông báo riêng', () => {
     const html = renderToStaticMarkup(<HistoryExplorer api={api} homeId="home" />);
-    for (const text of ['Home', 'Room', 'Node', 'giờ Việt Nam', 'Apply Filter', 'Reset Filter', 'PM2.5', 'PM10', 'VOC raw', 'CO₂', 'Nhiệt độ', 'Độ ẩm']) expect(html).toContain(text);
+    for (const text of ['Hộ', 'Phòng', 'Nút đo', 'giờ Việt Nam', 'Áp dụng bộ lọc', 'Đặt lại bộ lọc', 'PM2.5', 'PM10', 'VOC thô', 'CO₂', 'Nhiệt độ', 'Độ ẩm']) expect(html).toContain(text);
     expect(html).toContain('Không phải dữ liệu đo trực tiếp');
     expect(html).toContain('Đang tải trang số đo');
     expect(html).toContain('aria-label="Phân trang số đo"');
-    expect(html).not.toContain('Sensor Readings');
+    expect(html).not.toContain('Số đo cảm biến');
   });
   it('biểu đồ và bảng chỉ dùng thông số chọn, null khác 0, thời gian Việt Nam', () => {
     const html = renderToStaticMarkup(<HistoryResults api={api} query={query} readings={[reading]} measurements={['pm25', 'co2']} />);

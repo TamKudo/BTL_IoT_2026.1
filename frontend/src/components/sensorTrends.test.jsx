@@ -19,7 +19,7 @@ describe('SensorTrends', () => {
       recent={{ ok: true, value: { items: rows } }} latest={rows[0]}
       now={new Date('2026-12-05T10:00:12.000Z')}
     />);
-    expect(html).toContain('Mẫu mới · 2s');
+    expect(html).toContain('Mẫu mới · 2 giây');
     expect(html).toContain('+10 ppm');
     expect(html).toContain('+2,0 %RH');
   });
@@ -29,7 +29,7 @@ describe('SensorTrends', () => {
       recent={{ ok: true, value: { items: [] } }} latest={{ scd40_sample_at: at }}
       now={new Date('2026-12-05T10:01:00.000Z')}
     />);
-    expect(html).toContain('Mẫu cũ · 50s');
+    expect(html).toContain('Mẫu cũ · 50 giây');
     expect(html).toContain('Chưa đủ hai mẫu mới để vẽ');
   });
 });

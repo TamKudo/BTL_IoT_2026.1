@@ -9,7 +9,7 @@ export class ApiError extends Error {
 }
 
 const FRIENDLY_MESSAGES = {
-  NETWORK_ERROR: 'Không kết nối được backend. Kiểm tra uvicorn đã chạy chưa.',
+  NETWORK_ERROR: 'Không kết nối được Backend. Kiểm tra dịch vụ uvicorn đã chạy chưa.',
   UNAUTHENTICATED: 'Thiếu hoặc sai token. Kiểm tra VITE_API_TOKEN.',
   FORBIDDEN: 'Token không có quyền xem hộ này.',
   NO_READING: 'Nút chưa có bản ghi nào.',

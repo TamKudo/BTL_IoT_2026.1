@@ -29,12 +29,12 @@ export function HistoryResults({ api, readings, query, measurements }) {
   const fields = MEASUREMENTS.filter((m) => measurements.includes(m.key));
   const groups = groupHistoryReadings(readings);
   const incomplete = labels.loading || labels.error || labels.next;
-  if (!readings.length) return <section className="card history-empty"><h2>Không có số đo</h2><p>Thử đổi khoảng thời gian, phòng hoặc node.</p></section>;
+  if (!readings.length) return <section className="card history-empty"><h2>Không có số đo</h2><p>Thử đổi khoảng thời gian, phòng hoặc nút đo.</p></section>;
   return <>
     <section className="card history-visualization">
-      <h2>Sensor History</h2>
+      <h2>Lịch sử cảm biến</h2>
       <p className="muted">Biểu đồ và bảng dùng cùng {readings.length} bản ghi của trang hiện tại.</p>
-      <p className="muted small">{formatVnTime(frame.from, { seconds: true })} → {formatVnTime(frame.to, { seconds: true })} · tách từng node · đoạn trống là thiếu dữ liệu</p>
+      <p className="muted small">{formatVnTime(frame.from, { seconds: true })} → {formatVnTime(frame.to, { seconds: true })} · tách riêng từng nút đo · đoạn trống là thiếu dữ liệu</p>
       <div className="history-explorer-charts">{groups.flatMap((group) => {
         const scopedLabels = labels.items.filter((l) => l.home_id === group.home && l.room_id === group.room);
         return fields.map((m) => <section key={`${group.key}-${m.key}`}>
@@ -47,15 +47,15 @@ export function HistoryResults({ api, readings, query, measurements }) {
       })}</div>
     </section>
     <section className="card history-data">
-      <h2>Sensor Readings</h2>
+      <h2>Số đo cảm biến</h2>
       <p className="muted small">Giờ Việt Nam · nhãn đối chiếu theo phòng và khoảng thời gian, không phải dự đoán ML.</p>
       {labels.loading && <p role="status">Đang tải nhãn của trang này…</p>}
       {labels.error && <p className="error">Không tải được nhãn: {friendlyError(labels.error)} <button onClick={() => setRetry((v) => v + 1)}>Thử lại nhãn</button></p>}
       {labels.next && <p className="banner warn">Chưa tải đủ nhãn. Các hàng chưa khớp chưa thể kết luận là không có nhãn. <button disabled={labels.loading || Boolean(labels.error)} onClick={() => setCursor(labels.next)}>Tải thêm nhãn</button></p>}
       <div className="history-table-scroll" role="region" aria-label="Bảng số đo" tabIndex={0}>
         <table>
-          <thead><tr><th>Timestamp (VN)</th><th>Node</th><th>Room</th>
-            {fields.map((m) => <th key={m.key}>{m.name}<small>{m.unit}</small></th>)}<th>Label</th>
+          <thead><tr><th>Thời điểm (giờ VN)</th><th>Nút đo</th><th>Phòng</th>
+            {fields.map((m) => <th key={m.key}>{m.name}<small>{m.unit}</small></th>)}<th>Nhãn</th>
           </tr></thead>
           <tbody>{readings.map((row) => {
             const matches = readingLabels(row, labels.items);
@@ -121,16 +121,16 @@ export function HistoryExplorer({ api, homeId }) {
   }
   function update(key, value) { setDraft((s) => ({ ...s, [key]: value })); }
   return <div className="history-explorer">
-    {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu (fixture) · Không phải dữ liệu đo trực tiếp.</p>}
+    {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu · Không phải dữ liệu đo trực tiếp.</p>}
     <form className="card history-filter" onSubmit={apply}>
-      <h2><Filter size={18} aria-hidden="true" /> Filter History</h2>
+      <h2><Filter size={18} aria-hidden="true" /> Lọc lịch sử</h2>
       <div className="history-filter-grid">
-        <label>Home<select value={draft.home_id} onChange={(e) => setDraft((s) => ({ ...s, home_id: e.target.value, room_id: '', node_id: '' }))}>
+        <label>Hộ<select value={draft.home_id} onChange={(e) => setDraft((s) => ({ ...s, home_id: e.target.value, room_id: '', node_id: '' }))}>
           {homes.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>
-        <label>Room<select value={draft.room_id} onChange={(e) => setDraft((s) => ({ ...s, room_id: e.target.value, node_id: '' }))}>
+        <label>Phòng<select value={draft.room_id} onChange={(e) => setDraft((s) => ({ ...s, room_id: e.target.value, node_id: '' }))}>
           <option value="">Tất cả phòng</option>{rooms.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>
-        <label>Node<select value={draft.node_id} onChange={(e) => update('node_id', e.target.value)}>
-          <option value="">Tất cả node</option>{nodeOptions.map((n) => <option key={n.node_id} value={n.node_id}>{n.node_id} · {n.room_id}</option>)}</select></label>
+        <label>Nút đo<select value={draft.node_id} onChange={(e) => update('node_id', e.target.value)}>
+          <option value="">Tất cả nút đo</option>{nodeOptions.map((n) => <option key={n.node_id} value={n.node_id}>{n.node_id} · {n.room_id}</option>)}</select></label>
         <label>Từ (giờ Việt Nam)<input type="datetime-local" required value={draft.from} onChange={(e) => update('from', e.target.value)} /></label>
         <label>Đến (giờ Việt Nam)<input type="datetime-local" required value={draft.to} onChange={(e) => update('to', e.target.value)} /></label>
         <label>Bản ghi / trang<select value={draft.limit} onChange={(e) => update('limit', Number(e.target.value))}>
@@ -140,15 +140,15 @@ export function HistoryExplorer({ api, homeId }) {
         <label key={m.key}><input type="checkbox" checked={draft.measurements.includes(m.key)} onChange={(e) =>
           update('measurements', e.target.checked ? [...draft.measurements, m.key] : draft.measurements.filter((key) => key !== m.key))} />{m.name}</label>
       ))}</div></fieldset>
-      <p className="muted small">Home theo cấu hình và các node token được phép truy cập. Thông số được chọn để hiển thị, không gửi thành query API.</p>
-      {metadata.loading && <p className="muted small" role="status">Đang tải danh mục node…</p>}
+      <p className="muted small">Hộ lấy theo cấu hình và các nút đo mà mã truy cập cho phép. Thông số được chọn để hiển thị, không gửi thành tham số API.</p>
+      {metadata.loading && <p className="muted small" role="status">Đang tải danh mục nút đo…</p>}
       {metadata.error && <p className="error">{friendlyError(metadata.error)} <button type="button" onClick={() => setMetaRetry((v) => v + 1)}>Tải lại danh mục</button></p>}
-      {metadata.truncated && <p className="banner warn">Danh mục node chưa đầy đủ do giới hạn phân trang.</p>}
+      {metadata.truncated && <p className="banner warn">Danh mục nút đo chưa đầy đủ do giới hạn phân trang.</p>}
       {validation && <p className="error" role="alert">{validation}</p>}
-      <div className="history-filter-actions"><button type="submit">Apply Filter</button><button type="button" onClick={reset}><RotateCcw size={15} /> Reset Filter</button></div>
+      <div className="history-filter-actions"><button type="submit">Áp dụng bộ lọc</button><button type="button" onClick={reset}><RotateCcw size={15} /> Đặt lại bộ lọc</button></div>
     </form>
     <div className="history-page-info"><span className="muted">Đang áp dụng: {page.filters.home_id} · {formatVnTime(page.filters.from)} → {formatVnTime(page.filters.to)}</span>
-      <span className="muted small">{page.filters.room_id || 'Tất cả phòng'} · {page.filters.node_id || 'Tất cả node'}</span>
+      <span className="muted small">{page.filters.room_id || 'Tất cả phòng'} · {page.filters.node_id || 'Tất cả nút đo'}</span>
     </div>
     {result.loading && <div className="card history-empty" role="status">Đang tải trang số đo…</div>}
     {result.error && <p className="error">{friendlyError(result.error)} <button onClick={() => setPage((s) => ({ ...s, revision: s.revision + 1 }))}>Thử lại</button></p>}

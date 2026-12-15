@@ -3,10 +3,10 @@ import { MEASUREMENTS, secondsSince, sensorFlagText } from './format.js';
 import { STALE_READING_S } from './nodeHealth.js';
 
 export const TREND_RANGES = [
-  { name: '1 hour', hours: 1, bucket: 60 },
-  { name: '6 hours', hours: 6, bucket: 60 },
-  { name: '24 hours', hours: 24, bucket: 300 },
-  { name: '7 days', hours: 168, bucket: 3600 },
+  { name: '1 giờ', hours: 1, bucket: 60 },
+  { name: '6 giờ', hours: 6, bucket: 60 },
+  { name: '24 giờ', hours: 24, bucket: 300 },
+  { name: '7 ngày', hours: 168, bucket: 3600 },
 ];
 
 export function systemCounts(snapshots, events) {

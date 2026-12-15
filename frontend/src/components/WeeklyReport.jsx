@@ -182,7 +182,7 @@ export function WeeklyReport({ api, homeId, defaultWeek, defaultRoom = '' }) {
 
   return (
     <div className="analytics-page">
-      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu (fixture) · Báo cáo không phải dữ liệu thu trực tiếp.</p>}
+      {api.mode === 'mock' && <p className="banner warn">Dữ liệu mẫu · Báo cáo không phải dữ liệu thu trực tiếp.</p>}
       <div className="toolbar controls">
         <button onClick={() => setWeekStart(shiftWeek(weekStart, -1))}>◀ Tuần trước</button>
         <strong>{weekLabel(weekStart)}</strong>

@@ -10,21 +10,21 @@ const api = createMockApi();
 const state = (data, error = null) => ({ data, error, loading: data === null && !error, updatedAt: data ? new Date('2026-11-26T01:00:00Z') : null, refresh: vi.fn() });
 function render(snapshots, events = { items: [], truncated: false }, error = null) {
   polling.mockReturnValueOnce(state(snapshots, error)).mockReturnValueOnce(state(events));
-  return renderToStaticMarkup(<Overview api={api} homeId="H01" pollMs={5000} backend={{ text: 'Backend: không kiểm tra (fixture)', tone: 'warn' }} />);
+  return renderToStaticMarkup(<Overview api={api} homeId="H01" pollMs={5000} backend={{ text: 'Backend: không kiểm tra (dữ liệu mẫu)', tone: 'warn' }} />);
 }
 
 describe('Dashboard Overview', () => {
   beforeEach(() => polling.mockReset());
   it('có skeleton, 6 metrics và thông báo fixture rõ ràng', () => {
     const html = render(null, null);
-    expect(html).toContain('Đang tải Dashboard');
+    expect(html).toContain('Đang tải tổng quan');
     expect(html).not.toContain('Không có cảnh báo.');
     expect(html).toContain('Không phải số đo trực tiếp');
     expect(html.match(/class="card metric-card/g)).toHaveLength(6);
-    for (const name of ['Total Nodes', 'Online Nodes', 'Offline Nodes', 'Active Events', 'Sensor Trends', 'Device Monitoring', 'Alert Center']) expect(html).toContain(name);
+    for (const name of ['Tổng số nút đo', 'Đang trực tuyến', 'Ngoại tuyến', 'Sự kiện đang diễn ra', 'Diễn biến số đo', 'Theo dõi thiết bị', 'Trung tâm cảnh báo']) expect(html).toContain(name);
   });
   it('empty và lỗi danh sách node không hiện số 0 giả', () => {
-    expect(render([])).toContain('Hộ H01 chưa có nút nào');
+    expect(render([])).toContain('Hộ H01 chưa có nút đo nào');
     expect(render(null, null, { code: 'NETWORK_ERROR' })).toContain('Chưa đủ dữ liệu để đánh giá cảnh báo thiết bị');
   });
   it('thiết bị và event dùng dữ liệu API, có chi tiết và View All', async () => {
@@ -32,13 +32,13 @@ describe('Dashboard Overview', () => {
     const events = await api.listEvents();
     const html = render(snapshots, events);
     expect(html).toContain('N01');
-    expect(html).toContain('Room R01');
-    expect(html).toContain('View Details');
-    expect(html).toContain('View All');
+    expect(html).toContain('Phòng R01');
+    expect(html).toContain('Xem chi tiết');
+    expect(html).toContain('Xem tất cả');
     expect(html).toContain('Thông tin · Đã đóng');
-    expect(html).toContain('trạng thái event không phải xác nhận đã xử lý');
+    expect(html).toContain('trạng thái sự kiện không đồng nghĩa với đã xử lý');
     expect(html.match(/metric-featured/g)).toHaveLength(2);
-    for (const name of ['1 hour', '6 hours', '24 hours', '7 days']) expect(html).toContain(name);
+    for (const name of ['1 giờ', '6 giờ', '24 giờ', '7 ngày']) expect(html).toContain(name);
   });
 });
 

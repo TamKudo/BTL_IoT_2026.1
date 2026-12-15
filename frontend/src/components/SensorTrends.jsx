@@ -38,7 +38,7 @@ export function SensorTrends({ recent, latest, now }) {
   const age = parsed ? Math.max(0, Math.floor((now.getTime() - parsed.getTime()) / 1000)) : null;
   return (
     <section className="sensor-trends" aria-label="Xu hướng SCD40">
-      <div className="trend-title"><strong>Thử CO₂ và độ ẩm trực tiếp</strong><span>{age === null ? 'Chưa có mẫu' : age <= 15 ? `Mẫu mới · ${age}s` : `Mẫu cũ · ${age}s`}</span></div>
+      <div className="trend-title"><strong>Theo dõi CO₂ và độ ẩm</strong><span>{age === null ? 'Chưa có mẫu' : age <= 15 ? `Mẫu mới · ${age} giây` : `Mẫu cũ · ${age} giây`}</span></div>
       <p className="muted">SCD40 tạo mẫu mới khoảng 5 giây/lần. Thời điểm mẫu: {formatVnTime(sampleAt, { seconds: true })}.</p>
       {recent?.ok === false && <p className="warn-text">Chưa tải được lịch sử gần đây; số đo mới nhất vẫn hiển thị phía trên.</p>}
       <div className="trend-grid">

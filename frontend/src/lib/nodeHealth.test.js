@@ -7,8 +7,8 @@ const now = new Date('2026-11-26T01:00:10Z');
 
 describe('connectionState', () => {
   it('phân biệt online, offline, chưa từng kết nối và chưa rõ', () => {
-    expect(connectionState(rest.node_status)).toEqual({ tone: 'ok', text: 'Online' });
-    expect(connectionState({ ...rest.node_status, online: false })).toEqual({ tone: 'off', text: 'Offline' });
+    expect(connectionState(rest.node_status)).toEqual({ tone: 'ok', text: 'Trực tuyến' });
+    expect(connectionState({ ...rest.node_status, online: false })).toEqual({ tone: 'off', text: 'Ngoại tuyến' });
     expect(connectionState({ online: false, last_seen_at: null }).text).toBe('Chưa từng kết nối');
     expect(connectionState(null).tone).toBe('unknown');
   });

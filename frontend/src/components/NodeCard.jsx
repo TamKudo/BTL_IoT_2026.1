@@ -34,7 +34,7 @@ export function NodeCard({ snapshot, now }) {
     <section className="card">
       <div className="card-head">
         <h2>
-          Nút {node.node_id} · phòng {node.room_id}
+          Nút đo {node.node_id} · phòng {node.room_id}
         </h2>
         <Badge state={connectionState(st)} />
       </div>
@@ -46,7 +46,7 @@ export function NodeCard({ snapshot, now }) {
           này: {st.missing_packets ?? EMPTY}
         </p>
       ) : (
-        <p className="error">Không đọc được trạng thái: {friendlyError(status.error)}</p>
+        <p className="error">Không đọc được trạng thái kết nối: {friendlyError(status.error)}</p>
       )}
 
       <div className="sensor-row">
@@ -69,7 +69,7 @@ export function NodeCard({ snapshot, now }) {
           {notice && <p className="warn-text">{notice}</p>}
         </>
       ) : (
-        // Nút mới chưa gửi gì là trạng thái bình thường, không tô đỏ như lỗi.
+        // Nút đo mới chưa gửi gì là trạng thái bình thường, không tô đỏ như lỗi.
         <p className={latest.error?.code === 'NO_READING' ? 'muted' : 'error'}>{friendlyError(latest.error)}</p>
       )}
     </section>

@@ -25,27 +25,27 @@ export async function loadDevice(api, homeId, nodeId, options) {
   const nodes = await api.listNodes(homeId, options);
   const node = nodes.items.find((item) => item.node_id === nodeId);
   if (!node) throw new ApiError(nodes.truncated ? 0 : 404, nodes.truncated ? 'INCOMPLETE_LIST' : 'NOT_FOUND',
-    nodes.truncated ? 'Danh sách node bị giới hạn, chưa thể xác minh node này.' : 'Không tìm thấy node trong phạm vi hộ.');
+    nodes.truncated ? 'Danh sách nút đo bị giới hạn, chưa thể xác minh thiết bị này.' : 'Không tìm thấy thiết bị trong phạm vi hộ.');
   return readDevice(api, node, options);
 }
 
 export function deviceState(snapshot) {
   const online = snapshot.status.ok ? snapshot.status.value.online : null;
-  if (online === true) return { tone: 'ok', text: 'Online' };
-  if (online === false) return { tone: 'off', text: 'Offline' };
+  if (online === true) return { tone: 'ok', text: 'Trực tuyến' };
+  if (online === false) return { tone: 'off', text: 'Ngoại tuyến' };
   return { tone: 'unknown', text: 'Chưa xác minh' };
 }
 
 export function filterDevices(snapshots, connection, room) {
   return snapshots.filter((s) => (!room || s.node.room_id === room)
-    && (connection === 'all' || deviceState(s).text.toLowerCase() === connection));
+    && (connection === 'all' || (s.status.ok && s.status.value.online === (connection === 'online'))));
 }
 
 export function sensorReport(snapshot) {
   const current = snapshot.status.ok ? snapshot.status.value.sensor_flags : null;
-  if (current) return { flags: current, source: 'Status API' };
+  if (current) return { flags: current, source: 'API trạng thái' };
   const reading = snapshot.latest.ok ? snapshot.latest.value : null;
-  return { flags: reading?.sensor_flags ?? null, source: reading?.sensor_flags ? 'Số đo gần nhất' : 'Chưa có sensor status' };
+  return { flags: reading?.sensor_flags ?? null, source: reading?.sensor_flags ? 'Số đo gần nhất' : 'Chưa có trạng thái cảm biến' };
 }
 
 // Không đếm mẫu SCD40 phát lặp; giữ null và thời gian thực để biểu đồ ngắt đúng.

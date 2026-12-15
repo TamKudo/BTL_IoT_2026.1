@@ -7,15 +7,15 @@ import { LabelEditor } from './LabelEditor.jsx';
 describe('Label management rendering', () => {
   it('fixture is visibly read only and does not offer fake writes', () => {
     const html = renderToStaticMarkup(<Labels api={{ mode: 'mock' }} homeId="H01" />);
-    expect(html).toContain('<button disabled="">Tạo label</button>');
-    expect(html).toContain('fixture');
+    expect(html).toContain('<button disabled="">Tạo nhãn</button>');
+    expect(html).toContain('Dữ liệu mẫu');
     expect(html).toContain('Đang tải nhãn');
     expect(html).toContain('Phân trang nhãn');
   });
   it('real API enables create, filters only server-supported fields', () => {
     const html = renderToStaticMarkup(<Labels api={{ mode: 'api' }} homeId="H01" />);
-    expect(html).toContain('<button>Tạo label</button>');
-    for (const text of ['Home', 'Room', 'Từ (VN)', 'Đến (VN)', 'Apply Filter']) expect(html).toContain(text);
+    expect(html).toContain('<button>Tạo nhãn</button>');
+    for (const text of ['Hộ', 'Phòng', 'Từ (VN)', 'Đến (VN)', 'Áp dụng bộ lọc']) expect(html).toContain(text);
     expect(html).not.toContain('type="search"');
   });
   it('create requires a review step and has no state/end input', () => {

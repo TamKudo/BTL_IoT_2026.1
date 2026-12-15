@@ -97,13 +97,13 @@ describe('EventList và EventDetail', () => {
     const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
     data.detail.features.values.voc_raw_delta = delta;
     const html = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} />);
-    expect(html).toContain(`<th>Chênh lệch VOC raw (âm = VOC tăng)</th><td>${delta === null ? '—' : `${delta} ticks`}</td>`);
+    expect(html).toContain(`<th>Chênh lệch VOC thô (âm = VOC tăng)</th><td>${delta === null ? '—' : `${delta} ticks`}</td>`);
   });
 
   it('chi tiết hiện so sánh nhãn thật, câu hỏi LLM và câu trả lời', async () => {
     const data = await loadEventDetail(createMockApi(), { event: { event_id: 'E001' }, homeId: 'H01', nowMs: NOW });
     const empty = renderToStaticMarkup(<EventDetail data={data} nowMs={NOW} />);
-    expect(empty).toContain('Lệch: nhãn thật là Đông người / bí phòng');
+    expect(empty).toContain('Lệch: nhãn thực tế là Đông người / bí phòng');
     expect(empty).toContain('Lúc đó có bao nhiêu người trong phòng?');
     expect(empty).toContain('Chủ nhà chưa trả lời.');
     expect(empty).toContain('Kết quả cuối');

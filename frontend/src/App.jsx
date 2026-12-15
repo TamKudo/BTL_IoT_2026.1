@@ -15,13 +15,13 @@ import { usePolling } from './lib/usePolling.js';
 import { nodeIdFromHash } from './lib/devices.js';
 
 export const PAGES = [
-  { id: 'overview', name: 'Dashboard', icon: LayoutDashboard, description: 'Tổng quan chất lượng không khí và cảnh báo.' },
-  { id: 'devices', name: 'Devices', icon: Monitor, description: 'Kết nối, cảm biến và số đo của từng thiết bị.' },
-  { id: 'history', name: 'History', icon: HistoryIcon, description: 'Theo dõi diễn biến số đo theo thời gian.' },
-  { id: 'events', name: 'Events', icon: Activity, description: 'Sự kiện phát thải, dự đoán và xác nhận.' },
-  { id: 'report', name: 'Weekly Reports', icon: FileChartColumn, description: 'Thống kê theo nguồn và độ phủ dữ liệu.' },
-  { id: 'labels', name: 'Labels', icon: Tags, description: 'Các phiên hoạt động do người dùng ghi nhận.' },
-  { id: 'settings', name: 'Settings', icon: Settings, description: 'Giao diện và thông tin kết nối của ứng dụng.' },
+  { id: 'overview', name: 'Tổng quan', icon: LayoutDashboard, description: 'Chất lượng không khí và cảnh báo trong nhà.' },
+  { id: 'devices', name: 'Thiết bị', icon: Monitor, description: 'Kết nối, cảm biến và số đo của từng thiết bị.' },
+  { id: 'history', name: 'Lịch sử', icon: HistoryIcon, description: 'Theo dõi diễn biến số đo theo thời gian.' },
+  { id: 'events', name: 'Sự kiện', icon: Activity, description: 'Sự kiện phát thải, dự đoán và xác nhận.' },
+  { id: 'report', name: 'Báo cáo tuần', icon: FileChartColumn, description: 'Thống kê theo nguồn và độ phủ dữ liệu.' },
+  { id: 'labels', name: 'Nhãn hoạt động', icon: Tags, description: 'Các phiên hoạt động do người dùng ghi nhận.' },
+  { id: 'settings', name: 'Cài đặt', icon: Settings, description: 'Giao diện và thông tin kết nối của ứng dụng.' },
 ];
 
 export function pageFromHash(hash) {
@@ -58,7 +58,7 @@ export default function App() {
   }, [api, mock]);
   const health = usePolling(checkHealth, 15000);
   const connected = !mock && !health.loading && !health.error && health.data?.ok === true;
-  const backendText = mock ? 'Backend: không kiểm tra (fixture)' : health.loading ? 'Backend: đang kiểm tra…'
+  const backendText = mock ? 'Backend: không kiểm tra (dữ liệu mẫu)' : health.loading ? 'Backend: đang kiểm tra…'
     : connected ? 'Backend: đã kết nối' : 'Backend: mất kết nối';
 
   useEffect(() => {
@@ -133,11 +133,11 @@ export default function App() {
         <button className="icon-button mobile-menu drawer-close" aria-label="Đóng menu điều hướng" onClick={() => {
           setMobileOpen(false); document.getElementById('navigation-toggle')?.focus();
         }}><X size={20} /></button>
-        <a className="brand" href="#overview" title="Indoor Air Quality Monitoring" onClick={() => navigate('overview')}>
+        <a className="brand" href="#overview" title="Giám sát chất lượng không khí trong nhà" onClick={() => navigate('overview')}>
           <span className="brand-mark"><Wind aria-hidden="true" /></span>
-          <span className="sidebar-label"><strong>Indoor Air Quality</strong><small>Monitoring</small></span>
+          <span className="sidebar-label"><strong>Chất lượng không khí</strong><small>trong nhà</small></span>
         </a>
-        <span className="nav-caption sidebar-label">WORKSPACE</span>
+        <span className="nav-caption sidebar-label">ĐIỀU HƯỚNG</span>
         <nav className="sidebar-nav" aria-label="Điều hướng chính">
           {PAGES.map(({ id, name, icon: Icon }) => (
             <a key={id} href={`#${id}`} className={`nav-item ${id === tab ? 'active' : ''}`}
@@ -147,9 +147,9 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span className="badge unknown sidebar-label">{mock ? 'Dữ liệu mẫu (fixture)' : `Hộ ${config.homeId}`}</span>
+          <span className="badge unknown sidebar-label">{mock ? 'Dữ liệu mẫu' : `Hộ ${config.homeId}`}</span>
           <button className="collapse-toggle" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}
-            aria-controls="application-sidebar" aria-label={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}>
+            aria-controls="application-sidebar" aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}>
             <ChevronLeft size={18} aria-hidden="true" /><span className="sidebar-label">Thu gọn</span>
           </button>
         </div>
@@ -161,15 +161,15 @@ export default function App() {
               aria-controls="application-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <span className="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong>{page.name}</strong>
+            <span className="breadcrumb">Không gian làm việc <span aria-hidden="true">/</span> <strong>{page.name}</strong>
               {deviceId && <span className="device-route-id"> / {deviceId}</span>}
             </span>
           </div>
           <div className="header-actions">
             <div className="connection-info" aria-live="polite">
               <span className={`badge ${mock ? 'warn' : connected ? 'ok' : health.loading ? 'unknown' : 'off'}`}>{backendText}</span>
-              <small className="muted" title="Thời điểm kiểm tra Backend thành công gần nhất, không phải giờ đo của node">
-                Last updated (Backend): {mock ? '—' : health.updatedAt ? formatVnTime(health.updatedAt.toISOString(), { seconds: true, date: false }) : '—'}
+              <small className="muted" title="Thời điểm kiểm tra Backend thành công gần nhất, không phải giờ đo của nút đo">
+                Backend cập nhật lần cuối: {mock ? '—' : health.updatedAt ? formatVnTime(health.updatedAt.toISOString(), { seconds: true, date: false }) : '—'}
               </small>
             </div>
             <button className="icon-button" title="Làm mới trang và kiểm tra Backend" aria-label="Làm mới trang và kiểm tra Backend"
@@ -178,18 +178,18 @@ export default function App() {
               <button className="icon-button" title="Thông báo" aria-label="Thông báo" aria-expanded={notifications}
                 aria-controls="notification-panel" onClick={() => setNotifications(!notifications)}><Bell size={19} /></button>
               {notifications && <section id="notification-panel" className="notification-panel" aria-label="Thông báo">
-                <h2>Thông báo & cảnh báo</h2><p>Cảnh báo cảm biến và sự kiện được cập nhật tại Dashboard.</p>
-                <button onClick={() => navigate('overview')}>Mở Dashboard</button>
+                <h2>Thông báo & cảnh báo</h2><p>Cảnh báo cảm biến và sự kiện được cập nhật tại trang Tổng quan.</p>
+                <button onClick={() => navigate('overview')}>Mở trang Tổng quan</button>
               </section>}
             </div>
-            <button className="icon-button" title={theme === 'dark' ? 'Bật Light Mode' : 'Bật Dark Mode'}
-              aria-label={theme === 'dark' ? 'Bật Light Mode' : 'Bật Dark Mode'} aria-pressed={theme === 'dark'} onClick={toggleTheme}>
+            <button className="icon-button" title={theme === 'dark' ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
+              aria-label={theme === 'dark' ? 'Bật giao diện sáng' : 'Bật giao diện tối'} aria-pressed={theme === 'dark'} onClick={toggleTheme}>
               {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
             </button>
           </div>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
-          {tab !== 'overview' && <div className="page-heading"><p className="eyebrow">INDOOR AIR QUALITY MONITORING</p><h1>{page.name}</h1><p className="muted">{page.description}</p></div>}
+          {tab !== 'overview' && <div className="page-heading"><p className="eyebrow">GIÁM SÁT CHẤT LƯỢNG KHÔNG KHÍ TRONG NHÀ</p><h1>{page.name}</h1><p className="muted">{page.description}</p></div>}
           <div className="page-content">
             {tab === 'overview' && <Overview api={api} homeId={config.homeId} pollMs={config.pollMs}
               backend={{ text: backendText, tone: mock ? 'warn' : connected ? 'ok' : health.loading ? 'unknown' : 'off' }} onRefreshBackend={health.refresh} />}
@@ -201,9 +201,9 @@ export default function App() {
             {tab === 'labels' && <Labels api={api} homeId={config.homeId} />}
             {tab === 'settings' && <section className="card">
               <h2>Cấu hình ứng dụng</h2>
-              <p>Giao diện: <button onClick={toggleTheme}>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'} · Chuyển đổi</button></p>
-              <p>Chế độ dữ liệu: {mock ? 'Dữ liệu mẫu (fixture)' : 'Backend API'}</p>
-              <p>Backend: {config.baseUrl}</p><p>Hộ: {config.homeId} · Polling tổng quan: {config.pollMs / 1000} giây</p>
+              <p>Giao diện: <button onClick={toggleTheme}>{theme === 'dark' ? 'Tối' : 'Sáng'} · Chuyển đổi</button></p>
+              <p>Chế độ dữ liệu: {mock ? 'Dữ liệu mẫu' : 'API Backend'}</p>
+              <p>Backend: {config.baseUrl}</p><p>Hộ: {config.homeId} · Chu kỳ cập nhật tổng quan: {config.pollMs / 1000} giây</p>
               <p className="muted">Thông tin kết nối chỉ để xem. Thay đổi cấu hình triển khai theo hướng dẫn chạy ứng dụng.</p>
             </section>}
           </div>
