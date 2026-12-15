@@ -1,7 +1,7 @@
 """Contract v1 MQTT replay & demo fallback tool (M3B / M5 / M6 — Chặng 11A).
 
 Usage:
-    python -m backend.scripts.replay_demo --scenario pilot_demo --speed 5
+    python -m backend.scripts.replay_demo --scenario pilot_demo --speed 1 --send-lwt
     python -m backend.scripts.replay_demo --scenario frying --speed 5
     python -m backend.scripts.replay_demo --input exports/m4/readings.jsonl --speed 2
     python -m backend.scripts.replay_demo --from-db indoor_v1.db --node N01 --export-jsonl demo_backup.jsonl --dry-run
@@ -15,7 +15,7 @@ import math
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -180,7 +180,7 @@ def prepare_replay_stream(
     if not normalized:
         return []
 
-    current = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    current = (now_utc or datetime.now(UTC)).astimezone(UTC)
     resolved_prefix = boot_prefix
     if resolved_prefix is None and shift_timestamps:
         resolved_prefix = f"RPL_{current.strftime('%H%M%S')}"
@@ -285,6 +285,7 @@ def publish_replay(
     client_id: str = 'btl-iot-replay-demo',
     client_factory: Callable[[str], Any] | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    clock_fn: Callable[[], float] = time.monotonic,
     on_progress: Callable[[int, int, ReplayEvent], None] | None = None,
 ) -> int:
     """Publish scheduled ReplayEvents to Mosquitto MQTT QoS 1; supports clean Ctrl+C stop."""
@@ -292,6 +293,7 @@ def publish_replay(
         return 0
     factory = client_factory or _default_mqtt_client
     client = factory(client_id)
+    deadline = clock_fn()
     if username:
         client.username_pw_set(username, password or None)
     client.connect(host, port, keepalive=30)
@@ -299,8 +301,12 @@ def publish_replay(
     published = 0
     try:
         for idx, ev in enumerate(events, start=1):
-            if ev.delay_before_s > 0:
-                sleep_fn(ev.delay_before_s)
+            # Keep an absolute schedule: MQTT acknowledgements and logging must
+            # not accumulate as arrival lag across a long 1 Hz ML demonstration.
+            deadline += ev.delay_before_s
+            remaining = deadline - clock_fn()
+            if remaining > 0:
+                sleep_fn(remaining)
             raw = json.dumps(ev.payload, separators=(',', ':'), ensure_ascii=False)
             info = client.publish(ev.topic, raw, qos=1, retain=ev.retain)
             info.wait_for_publish(timeout=5.0)

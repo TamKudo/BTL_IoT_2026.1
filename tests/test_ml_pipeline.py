@@ -22,7 +22,7 @@ from ml.dataset import ROOT, write_dataset
 from ml.detector import DetectedEvent
 from ml.pipeline import build_rf_prediction, create_pipeline, load_model
 from ml.readings import format_timestamp, parse_timestamp
-from ml.runtime_model import RF_PARAMS, main, train_runtime
+from ml.runtime_model import MODEL_VERSION, RF_PARAMS, main, train_runtime
 from ml.train import write_run
 
 
@@ -30,6 +30,9 @@ class MLPipelineTest(unittest.TestCase):
     def setUp(self):
         self.fixture = dataset_tests.MLDatasetTest()
         self.fixture.setUp()
+        # A single-class RF cannot estimate competing source probabilities.
+        self.fixture.labels[3]['source_label'] = 'incense'
+        self.fixture.write_export()
         self.addCleanup(self.fixture.doCleanups)
         self.prepared = self.fixture.directory.parent / 'prepared'
         self.model_dir = self.fixture.directory.parent / 'runtime_model'
@@ -55,7 +58,7 @@ class MLPipelineTest(unittest.TestCase):
             self.assertEqual(main(['--input', str(self.prepared), '--export', str(self.fixture.directory),
                                    '--out', str(self.model_dir)]), 0)
 
-    def test_loaded_classifier_and_confidence_null_contract(self):
+    def test_loaded_classifier_score_and_contract(self):
         loaded = load_model(self.model_dir)
         event_row = next(row for row in self.metadata['events'] if row['eligible'])
         event = DetectedEvent(**{name: event_row[name] for name in DetectedEvent.__dataclass_fields__})
@@ -64,9 +67,10 @@ class MLPipelineTest(unittest.TestCase):
         snapshot = extract_features(event, self.fixture.readings, as_of=as_of)
         prediction = build_rf_prediction(loaded, event, snapshot, window_s=30)
         self.assertEqual(prediction['method'], 'rf')
-        self.assertIsNone(prediction['confidence'])
+        self.assertGreaterEqual(prediction['confidence'], 0)
+        self.assertLessEqual(prediction['confidence'], 1)
         self.assertEqual(prediction['decision_status'], 'uncertain')
-        self.assertEqual(prediction['source_label'], 'frying')
+        self.assertIn(prediction['source_label'], {'frying', 'incense'})
         schema = json.loads((ROOT / 'contracts/v1.schema.json').read_bytes())
         Draft202012Validator({**schema, '$ref': '#/$defs/predictionCreate'}).validate(prediction)
         snapshot['values']['valid_sample_ratio'] = 0.2
@@ -80,7 +84,7 @@ class MLPipelineTest(unittest.TestCase):
     def test_reject_corrupt_artifact_wrong_clock_and_stale_features(self):
         path = self.model_dir / 'report.json'
         original = json.loads(path.read_bytes())
-        for mutation in ('hash', 'clock', 'features', 'dependency'):
+        for mutation in ('hash', 'clock', 'features', 'dependency', 'policy'):
             report = deepcopy(original)
             if mutation == 'hash':
                 report['artifacts']['model.joblib'] = 'bad'
@@ -88,8 +92,10 @@ class MLPipelineTest(unittest.TestCase):
                 report['prediction_clock'] = 'label_start'
             elif mutation == 'features':
                 report['feature_code_sha256']['ml/features.py'] = 'bad'
-            else:
+            elif mutation == 'dependency':
                 report['dependencies']['scikit-learn'] = '0.0'
+            else:
+                report['decision_policy']['min_score'] = 0.1
             path.write_text(json.dumps(report), encoding='utf-8')
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):
                 load_model(self.model_dir)
@@ -122,10 +128,11 @@ class MLPipelineTest(unittest.TestCase):
             self.assertEqual(detail['status'], 'closed')
             predictions = [item for item in detail['predictions'] if item['method'] == 'rf']
             self.assertEqual({item['window_s'] for item in predictions}, {30, 60, 120, None})
-            self.assertTrue(all(item['confidence'] is None for item in predictions))
-            self.assertTrue(all(item['model_version'] == 'rf-realtime-v1' for item in predictions))
-            self.assertTrue(all(item['source_label'] == 'frying' for item in predictions))
-            self.assertEqual(sum(item['method'] == 'llm' for item in detail['predictions']), 4)
+            self.assertTrue(all(0 <= item['confidence'] <= 1 for item in predictions))
+            self.assertTrue(all(item['model_version'] == MODEL_VERSION for item in predictions))
+            self.assertTrue(all(item['source_label'] in {'frying', 'incense'} for item in predictions))
+            self.assertEqual(sum(item['method'] == 'llm' for item in detail['predictions']),
+                             sum(item['decision_status'] == 'uncertain' for item in predictions))
             schema = json.loads((ROOT / 'contracts/v1.schema.json').read_bytes())
             Draft202012Validator({**schema, '$ref': '#/$defs/event'}).validate(detail)
 

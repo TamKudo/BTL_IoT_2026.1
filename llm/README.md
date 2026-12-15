@@ -46,6 +46,19 @@ app = create_app(llm_reviewer=mock_review)
 
 Mã nhãn dùng chung nằm ở `llm/labels.py` để reviewer giả lập và prompt không lệch nhau.
 
+Prompt v2 dùng danh sách câu hỏi một ý trong `llm/questions.py`. Reviewer kiểm tra
+lại câu hỏi trước khi chuyển sang Bot; câu hỏi ghép nhiều ý hoặc hỏi chung chung
+được thay bằng câu hỏi hỗ trợ nút trả lời rõ nghĩa. Kết luận và giải thích LLM vẫn
+được giữ riêng với RF. Câu hỏi về cửa/quạt chỉ cập nhật ngữ cảnh, không tự xác nhận
+nguồn dự đoán. Số người dùng số nguyên cụ thể; nút khoảng cũ yêu cầu nhập lại số.
+Bot tự gửi một lần cho cùng câu hỏi trong cùng event, gộp các mốc dự đoán trùng
+câu hỏi và bỏ qua câu đã có phản hồi. `/questions` vẫn xem được câu đang chờ.
+
+Sau khi cập nhật code, khởi động lại backend và Bot trước lượt replay mới.
+Các câu trả lời đã lưu từ code cũ giữ nguyên; không tự sửa lịch sử. Phản hồi mới
+chỉ bổ sung ngữ cảnh cho mốc review tiếp theo khi đã sẵn có tại mốc đó, không
+ghi đè prediction cũ hoặc tự tạo nhãn hoạt động.
+
 Xem prompt:
 
 ```powershell

@@ -127,13 +127,18 @@ MVP lấy dữ liệu bằng polling từ `/api/v1`. Chi tiết endpoint, lọc,
 
 ## Chạy thử
 
-Cần Node.js 20.19+ hoặc 22.12+ (bản LTS). Chạy trong thư mục `frontend/`:
+Cần Node.js thuộc các nhánh `22.12+`, `24.x` hoặc `26+` để chạy đủ công cụ,
+bao gồm Vitest 5. Node 20 có thể chạy Vite nhưng không được Vitest 5 hỗ trợ.
+Chạy trong thư mục `frontend/`:
 
 ```powershell
-npm install
-Copy-Item .env.example .env.local
-npm run dev
+npm.cmd ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm.cmd run dev
 ```
+
+Sau khi pull có thay đổi `package-lock.json`, chạy lại `npm.cmd ci` rồi khởi động
+lại Vite để nạp dependency mới. Giữ `.env.local` đã cấu hình API/token của bạn.
 
 Mở `http://localhost:5173`. Muốn đọc backend thật thì chạy backend theo [backend/README.md](../backend/README.md) (`seed_fixtures` rồi `uvicorn`), giữ `VITE_USE_MOCK=false` và `VITE_API_TOKEN=dev-home-h01` trong `.env.local`. Để trống token hoặc đặt `VITE_USE_MOCK=true` thì dashboard đọc fixture trong `contracts/`, không cần backend.
 

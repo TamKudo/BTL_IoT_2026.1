@@ -76,7 +76,7 @@ export function EventList({ events, selectedId, onSelect, nowMs }) {
           <th>Thời lượng</th>
           <th>Phòng · nút</th>
           <th>Nguồn dự đoán</th>
-          <th>Độ tin cậy</th>
+          <th title="RF: điểm predict_proba của lớp dẫn đầu, chưa hiệu chỉnh thành xác suất đúng ngoài thực tế">Điểm mô hình</th>
           <th>Quyết định</th>
           <th>Nhãn thực tế</th>
           {hasSeverity && <th>Mức độ nghiêm trọng</th>}

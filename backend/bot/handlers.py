@@ -457,7 +457,22 @@ class BotRouter:
         pred_id, action = parts[1], parts[2]
         item = self._followups.pending.get(pred_id)
 
-        if action == 'asknum':
+        if item is None:
+            try:
+                existing = self._api.get_prediction_confirmation(pred_id).get('confirmation')
+            except BackendApiError:
+                existing = None
+            if existing is not None:
+                self._reply(
+                    chat_id, format_confirmation_saved_text(None, existing['answer'], already_confirmed=True),
+                    message_id=message_id,
+                )
+                return
+            self._reply(chat_id, 'Câu hỏi chưa được tải hoặc đã trả lời. Gửi /questions để xem câu hỏi đang chờ.')
+            return
+
+        legacy_range = action == 'r' and len(parts) == 4 and parts[3] in {'1-3', '4-6', '7-10', '>10'}
+        if (action == 'asknum' or legacy_range) and item.kind == 'occupancy':
             self._awaiting_draft_occ.pop(chat_id, None)
             self._awaiting_number[chat_id] = (pred_id, message_id)
             q_line = f'\n❓ {item.question}\n' if item is not None else '\n'
@@ -486,6 +501,10 @@ class BotRouter:
             return
         parsed = build_confirmation_payload(item, action, parts[3])
         if parsed is None:
+            self._reply(
+                chat_id, 'Vui lòng dùng các lựa chọn đúng với câu hỏi:\n' + format_followup_question_text(item),
+                reply_markup=followup_question_keyboard(pred_id, item.kind), message_id=message_id,
+            )
             return
         answer, confirmed_label, ctx_patch = parsed
         self._submit_confirmation(
@@ -503,7 +522,7 @@ class BotRouter:
         if not text.isdigit() or int(text) > 1000:
             self._tg.send_message(
                 chat_id,
-                '⚠️ Vui lòng nhập một số nguyên từ 0 đến 1000 (ví dụ: 4), hoặc bấm nút bên dưới để chọn khoảng.',
+                '⚠️ Vui lòng nhập một số nguyên từ 0 đến 1000 (ví dụ: 4), không nhập khoảng.',
                 reply_markup=number_prompt_keyboard(pred_id),
             )
             return

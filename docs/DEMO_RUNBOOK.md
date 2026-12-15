@@ -1,5 +1,9 @@
 # Kịch bản chạy và demo toàn dự án
 
+**Demo RF v0.4 hiện tại:** dùng [DEMO_ML_FLOW.md](DEMO_ML_FLOW.md) cho ba event
+được RF chấp nhận và một event cần LLM. Các lệnh model v0.3/N03/R02 bên dưới là
+kịch bản tích hợp cũ; `pilot_demo` nay đã thay bằng chuỗi bốn event N01/R01.
+
 Áp dụng cho máy Windows hiện tại: `D:\Documents\BTL_IoT_2026.1`.
 Mỗi khối terminal dưới đây chạy trong **PowerShell riêng**, giữ các tiến trình
 broker/backend/frontend/Bot đang chạy trong lúc demo. Python dùng thẳng `.venv`

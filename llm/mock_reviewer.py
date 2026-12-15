@@ -18,23 +18,12 @@ from pathlib import Path
 from typing import Any
 
 from llm.labels import ALLOWED_LABELS, LABEL_NAMES
+from llm.questions import FOLLOW_UP_QUESTIONS, GENERIC_QUESTION
 
 MODEL_VERSION = 'mock-review-v1'
 MIN_VALID_SAMPLE_RATIO = 0.8
 NOT_ENOUGH_INFO = 'Chưa đủ thông tin để xác nhận nguồn.'
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / 'contracts' / 'fixtures' / 'event_flow.json'
-
-# Câu hỏi xác nhận gửi qua Bot khi thiếu ngữ cảnh cho nhãn ứng viên cao nhất.
-FOLLOW_UP_QUESTIONS = {
-    'incense': 'Lúc đó trong nhà có thắp hương không?',
-    'frying': 'Lúc đó có ai đang chiên xào không?',
-    'boiling': 'Lúc đó có ai đang nấu canh hoặc luộc đồ ăn không?',
-    'mosquito_incense': 'Lúc đó có đốt hương muỗi không?',
-    'cleaning': 'Lúc đó có ai đang lau dọn bằng nước tẩy rửa không?',
-    'occupied_room': 'Lúc đó có bao nhiêu người trong phòng?',
-    'outdoor_inflow': 'Lúc đó cửa sổ hoặc cửa ra vào có mở không?',
-}
-GENERIC_QUESTION = 'Lúc đó trong phòng đang có hoạt động gì?'
 
 # Kiểm tra ngữ cảnh: True = ủng hộ nhãn, False = mâu thuẫn, None = chưa đủ thông tin.
 ContextCheck = Callable[[Mapping[str, Any]], 'bool | None']

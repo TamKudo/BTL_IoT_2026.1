@@ -7,13 +7,14 @@ from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 
+from ml.confidence import DECISION_POLICY
 from ml.dataset import CONTEXT, ROOT, load_export, replay_events
 from ml.evaluate import fit_early
 from ml.features import extract_features
 from ml.readings import format_timestamp, parse_timestamp
 from ml.train import RF_PARAMS, load_dataset, write_run
 
-MODEL_VERSION = 'rf-realtime-v1'
+MODEL_VERSION = 'rf-realtime-v2'
 WINDOWS = (30, 60, 120, None)
 
 
@@ -53,11 +54,13 @@ def train_runtime(prepared, exported):
         'dataset_version': metadata['dataset_version'], 'dataset_kind': metadata['dataset_kind'],
         'dataset_sha256': digest, 'source_files': metadata['source_files'], 'split': metadata['split'],
         'feature_code_sha256': metadata['code_sha256'], 'rf_params': RF_PARAMS, 'windows': descriptions,
+        'decision_policy': DECISION_POLICY,
         'training_code_sha256': {name: sha256((ROOT / name).read_bytes()).hexdigest()
-                                for name in ('ml/runtime_model.py', 'ml/evaluate.py', 'ml/train.py')},
+                                for name in ('ml/runtime_model.py', 'ml/evaluate.py', 'ml/train.py', 'ml/confidence.py')},
         'dependencies': {name: version(name) for name in ('scikit-learn', 'numpy', 'scipy', 'joblib', 'threadpoolctl')},
         'warnings': [*metadata['warnings'], 'Train split only; no accuracy claim for the detected_at models.',
-                     'Probabilities are uncalibrated; confidence=null and decision_status=uncertain.'],
+                     'Confidence is RF predict_proba agreement, not calibrated real-world accuracy.',
+                     'Acceptance thresholds are fixed engineering policy; not selected using test outcomes.'],
     }
     bundle = {key: value for key, value in report.items() if key != 'windows'}
     bundle['models'] = models

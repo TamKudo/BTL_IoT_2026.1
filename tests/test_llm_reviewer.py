@@ -209,6 +209,12 @@ class BackendWiringTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()['model_version'], 'openai-gpt-4o-mini')
 
+    def test_compound_provider_question_is_normalized_before_returning_to_backend(self) -> None:
+        raw = {**GOOD, 'follow_up_question': 'Người trong phòng có đông không? Có bật quạt không?'}
+        response = self._post_review(replying(completion(raw)))
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['follow_up_question'], 'Lúc đó có bao nhiêu người trong phòng?')
+
     def test_provider_failure_becomes_503(self) -> None:
         response = self._post_review(replying({'error': {}}, status=429))
         self.assertEqual(response.status_code, 503, response.text)

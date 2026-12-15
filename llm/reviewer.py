@@ -34,6 +34,7 @@ from llm.prompt import (
     RESPONSE_JSON_SCHEMA,
     build_messages,
 )
+from llm.questions import normalize_followup
 
 DEFAULT_BASE_URL = 'https://api.openai.com/v1'
 DEFAULT_MODEL = 'gpt-4o-mini'
@@ -181,7 +182,7 @@ def review(
         data = resp.json()
     except ValueError as exc:
         raise ReviewerError('OpenAI trả về không phải JSON') from exc
-    return parse_response(data, cfg.model_version)
+    return normalize_followup(parse_response(data, cfg.model_version), payload)
 
 
 def _fixture_payload() -> dict[str, Any]:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from datetime import UTC, date, datetime, timedelta
@@ -37,6 +38,7 @@ from backend.scripts.replay_demo import (
     publish_replay,
 )
 from llm.mock_reviewer import mock_review
+from ml.detector import PM25Detector
 from ml.replay import replay_readings
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -113,7 +115,10 @@ class TestReplayDemo(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_builtin_scenarios_match_v1_schema_and_reject_unknown(self) -> None:
-        expected_counts = {'frying': 200, 'occupied_room': 130, 'spike': 88, 'pilot_demo': 250}
+        expected_counts = {
+            'frying': 200, 'occupied_room': 130, 'spike': 88,
+            'pilot_demo': 800, 'pilot_demo_legacy': 250,
+        }
         for name in BUILTIN_SCENARIOS:
             readings = build_builtin_scenario(name)
             self.assertEqual(len(readings), expected_counts[name])
@@ -266,6 +271,11 @@ class TestReplayDemo(unittest.TestCase):
         # 1. Verify publish_replay with fake MQTT client + sleep accounting + Ctrl+C graceful stop.
         clients: list[_FakeMqttClient] = []
         sleeps: list[float] = []
+        publish_clock = SimpleNamespace(now=0.0)
+
+        def sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            publish_clock.now += seconds
 
         def factory(cid: str) -> _FakeMqttClient:
             c = _FakeMqttClient(cid)
@@ -279,7 +289,8 @@ class TestReplayDemo(unittest.TestCase):
             username='u',
             password='p',
             client_factory=factory,
-            sleep_fn=sleeps.append,
+            sleep_fn=sleep,
+            clock_fn=lambda: publish_clock.now,
         )
         self.assertEqual(sent, len(events))
         self.assertEqual(clients[0].auth, ('u', 'p'))
@@ -336,7 +347,111 @@ class TestReplayDemo(unittest.TestCase):
             st_offline = client.get('/api/v1/nodes/N01/status', headers=hdr).json()
             self.assertFalse(st_offline['online'])
 
-    def test_pilot_demo_triggers_three_events_real_ml_llm_review_and_weekly_report(self) -> None:
+    def test_publish_schedule_compensates_mqtt_ack_time_across_full_demo(self) -> None:
+        clock = SimpleNamespace(now=0.0)
+        published_at = []
+
+        class SlowAck(_FakePublishInfo):
+            def wait_for_publish(self, timeout=None):
+                super().wait_for_publish(timeout)
+                clock.now += 0.02
+
+        class SlowClient(_FakeMqttClient):
+            def publish(self, topic, payload, qos=0, retain=False):
+                published_at.append((topic, clock.now))
+                super().publish(topic, payload, qos, retain)
+                return SlowAck()
+
+        def sleep(seconds):
+            self.assertGreater(seconds, 0)
+            clock.now += seconds
+
+        stream = prepare_replay_stream(build_builtin_scenario('pilot_demo'), speed=1, send_lwt=True)
+        sent = publish_replay(stream, host='127.0.0.1', port=1883,
+                              client_factory=SlowClient, sleep_fn=sleep, clock_fn=lambda: clock.now)
+        self.assertEqual(sent, 802)
+        telemetry_times = [t for topic, t in published_at if topic.endswith('/telemetry')]
+        self.assertAlmostEqual(telemetry_times[0], 0.02)  # initial online status acknowledgement
+        for seq, published in enumerate(telemetry_times[1:], start=1):
+            self.assertAlmostEqual(published, seq)
+        self.assertLess(clock.now, 799.1)  # 802 acknowledgements did not add 16 seconds of drift
+
+    def test_pilot_demo_has_four_separate_events_and_fresh_scd_cadence(self) -> None:
+        readings = build_builtin_scenario('pilot_demo')
+        self.assertEqual(readings, build_builtin_scenario('pilot_demo'))
+        detector = PM25Detector()
+        detected = []
+        for seq, pkt in enumerate(readings):
+            self.assertEqual(pkt['seq'], seq)
+            self.assertEqual(pkt['uptime_ms'], seq * 1000)
+            self.assertEqual(parse_utc(pkt['timestamp']) - parse_utc(readings[0]['timestamp']),
+                             timedelta(seconds=seq))
+            sample_sec = (seq // 5) * 5
+            self.assertEqual(pkt['scd40_sample_at'], readings[sample_sec]['timestamp'])
+            self.assertEqual([pkt[k] for k in ('co2', 'temperature', 'humidity')],
+                             [readings[sample_sec][k] for k in ('co2', 'temperature', 'humidity')])
+            event = detector.process(pkt)
+            if event is not None:
+                detected.append(event)
+        self.assertEqual([e.status for e in detected], ['ongoing', 'closed'] * 4)
+        self.assertEqual([e.trigger for e in detected[::2]], ['pm25', 'pm25', 'co2', 'pm25'])
+        for closed, opened in zip(detected[1::2], detected[2::2]):
+            self.assertLess(closed.end_at, opened.start_at)
+        for seq in (0, 180, 200, 380, 400, 580, 600, 780, 799):
+            self.assertAlmostEqual(readings[seq]['pm25'], 25.0, delta=0.21)
+            self.assertEqual(readings[seq]['co2'], 700.0)
+
+    @unittest.skipUnless(os.environ.get('ML_DEMO_TEST_MODEL'), 'Set ML_DEMO_TEST_MODEL to verify local RF artifact')
+    def test_pilot_demo_real_rf_accepts_three_events_and_reviews_only_fourth(self) -> None:
+        pipeline = resolve_ml_pipeline('model', model_path=os.environ['ML_DEMO_TEST_MODEL'])
+        calls = []
+
+        def reviewer(payload):
+            calls.append(payload)
+            return mock_review(payload)
+
+        orch = RealtimeMlOrchestrator(self.db, self.settings, pipeline=pipeline, llm_reviewer=reviewer)
+        bridge = MqttIngestBridge(self.db, self.settings, on_reading=orch.process_reading)
+        now = datetime(2026, 12, 15, 3, tzinfo=UTC)
+        events = prepare_replay_stream(build_builtin_scenario('pilot_demo'), speed=1, now_utc=now, send_lwt=True)
+        self.assertEqual(len(events), 802)
+        self.assertEqual(sum(ev.delay_before_s for ev in events), 799)
+        wall = now
+        for ev in events:
+            wall += timedelta(seconds=ev.delay_before_s)
+            result = bridge.handle_message(ev.topic, json.dumps(ev.payload), retained=ev.retain,
+                                           received_at=format_utc(wall))
+            self.assertEqual(result.status, 'inserted', result.reason)
+
+        with TestClient(create_app(self.settings, self.db)) as client:
+            headers = {'Authorization': 'Bearer tok-u'}
+            listed = client.get('/api/v1/events?home_id=H01&limit=10', headers=headers).json()['items']
+            self.assertEqual(len(listed), 4)
+            ordered = list(reversed(listed))
+            for index, item in enumerate(ordered):
+                detail = client.get('/api/v1/events/' + item['event_id'], headers=headers).json()
+                _assert_def(detail, 'event')
+                self.assertEqual(detail['status'], 'closed')
+                rf = [p for p in detail['predictions'] if p['method'] == 'rf']
+                llm = [p for p in detail['predictions'] if p['method'] == 'llm']
+                self.assertEqual([p['window_s'] for p in rf], [30, 60, None])
+                if index < 3:
+                    expected = ('boiling', 'frying', 'occupied_room')[index]
+                    self.assertEqual([p['source_label'] for p in rf], [expected] * 3)
+                    self.assertTrue(all(p['decision_status'] == 'accepted' for p in rf))
+                    self.assertTrue(all(p['confidence'] >= 0.7 for p in rf))
+                    self.assertEqual(llm, [])
+                else:
+                    self.assertTrue(all(p['decision_status'] == 'uncertain' for p in rf))
+                    self.assertTrue(all(p['confidence'] is not None for p in rf))
+                    self.assertEqual(len(llm), 3)
+                    self.assertTrue(all(p['follow_up_question'] for p in llm))
+                    self.assertEqual({p['review_of_prediction_id'] for p in llm},
+                                     {p['prediction_id'] for p in rf})
+                    self.assertEqual({c['features']['as_of'] for c in calls}, {p['as_of'] for p in rf})
+            self.assertEqual(len(calls), 3)
+
+    def test_legacy_pilot_triggers_three_events_real_ml_llm_review_and_weekly_report(self) -> None:
         real_pipeline = resolve_ml_pipeline('rule')
         self.assertIsNotNone(real_pipeline)
         assert real_pipeline is not None
@@ -356,7 +471,7 @@ class TestReplayDemo(unittest.TestCase):
         bridge = MqttIngestBridge(self.db, self.settings, on_reading=orch.process_reading)
         now = datetime(2026, 12, 10, 1, 0, 0, tzinfo=UTC)
         events = prepare_replay_stream(
-            build_builtin_scenario('pilot_demo'),
+            build_builtin_scenario('pilot_demo_legacy'),
             speed=1.0,
             shift_timestamps=True,
             now_utc=now,

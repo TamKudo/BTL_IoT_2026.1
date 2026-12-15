@@ -12,8 +12,9 @@ from collections.abc import Mapping
 from typing import Any
 
 from llm.labels import DECISION_STATUSES, LABEL_NAMES, REVIEW_LABELS
+from llm.questions import ALLOWED_QUESTIONS
 
-PROMPT_VERSION = 'review-prompt-v1'
+PROMPT_VERSION = 'review-prompt-v2'
 MAX_EXPLANATION_CHARS = 300
 MAX_QUESTION_CHARS = 150
 
@@ -79,6 +80,9 @@ RULES = (
         f'follow_up_question: một câu hỏi tiếng Việt ngắn (tối đa {MAX_QUESTION_CHARS} ký tự) để người dùng xác nhận '
         'qua Telegram khi chưa chắc chắn; null khi đã accepted.'
     ),
+    'Mỗi câu hỏi chỉ hỏi một thông tin. Không ghép số người, cửa, quạt hoặc máy hút mùi trong cùng câu.',
+    'Chỉ chọn nguyên văn một câu trong danh sách câu hỏi bên dưới. Không hỏi chung chung có thể cung cấp thêm ngữ cảnh không.',
+    'Số người cần là số nguyên cụ thể. Có mở cửa hoặc bật quạt không tự chứng minh một nguồn phát thải.',
     'Chỉ trả về một object JSON đúng schema, không kèm chữ nào khác.',
 )
 
@@ -105,6 +109,7 @@ def build_system_prompt() -> str:
     features = '\n'.join(f'- {key}: {meaning}' for key, meaning in FEATURE_GUIDE.items())
     context = '\n'.join(f'- {key}: {meaning}' for key, meaning in CONTEXT_GUIDE.items())
     rules = '\n'.join(f'{i}. {rule}' for i, rule in enumerate(RULES, start=1))
+    questions = '\n'.join(f'- {question}' for question in ALLOWED_QUESTIONS)
     return (
         'Bạn rà soát kết quả nhận diện nguồn phát thải trong nhà từ một nút cảm biến '
         '(SDS011 đo bụi, SGP40 đo VOC raw, SCD40 đo CO2, nhiệt độ, độ ẩm). '
@@ -115,6 +120,7 @@ def build_system_prompt() -> str:
         f'Đặc trưng (features_v1):\n{features}\n\n'
         f'Ngữ cảnh do người dùng ghi (có thể thiếu):\n{context}\n\n'
         f'Quy tắc:\n{rules}\n\n'
+        f'Câu hỏi Telegram được hỗ trợ (chọn một câu hoặc null):\n{questions}\n\n'
         f'Schema đầu ra:\n{json.dumps(RESPONSE_JSON_SCHEMA, ensure_ascii=False)}'
     )
 

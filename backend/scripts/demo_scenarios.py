@@ -1,11 +1,9 @@
 """Built-in Contract v1 telemetry scenarios for replay_demo.py (M3B / M5 / M6).
 
-Includes single-event scenarios ('frying', 'occupied_room', 'spike') plus
-'pilot_demo': a 3-event sequence grounded on the real sensor baseline measured
-in pilot-2026-12-09.db (pm25≈25.5, pm10≈37.5, voc_raw≈31670, co2≈720→1520,
-T≈27.3°C, RH≈86.2%) designed to exercise real ML detection, rule classification,
-LLM uncertain review (mock or OpenAI L3), Telegram Bot follow-up questions, and
-multi-source weekly reports end-to-end.
+Includes single-event scenarios and 'pilot_demo': four separate simulated events
+curated for the synthetic v0.4 RF realtime v2 demo (boiling, frying, occupied room,
+then an ambiguous case). These are demonstration inputs, not an accuracy test.
+The earlier three-event pilot sequence remains available as 'pilot_demo_legacy'.
 """
 from __future__ import annotations
 
@@ -17,7 +15,7 @@ from typing import Any
 from backend.app.core.db import format_utc
 from backend.app.schemas import TelemetryPayload
 
-BUILTIN_SCENARIOS = ('frying', 'occupied_room', 'spike', 'pilot_demo')
+BUILTIN_SCENARIOS = ('frying', 'occupied_room', 'spike', 'pilot_demo', 'pilot_demo_legacy')
 DEFAULT_BASE_UTC = datetime(2026, 11, 26, 1, 0, 0, tzinfo=UTC)
 
 
@@ -200,6 +198,49 @@ def _build_pilot_demo(
     return readings
 
 
+def _build_ml_flow_demo(
+    *,
+    home_id: str,
+    room_id: str,
+    node_id: str,
+    boot_id: str,
+    base_utc: datetime,
+) -> list[dict[str, Any]]:
+    """Four isolated events; RF decides from sensor values using its usual policy.
+
+    Each 200s block has 90s baseline, 80s activity and 30s recovery. SCD40 values
+    update every 5s and are held between samples, matching firmware cadence.
+    Profiles were selected for an illustrative v0.4 demo, not held-out evaluation.
+    No source label, decision status or confidence is embedded in MQTT payloads.
+    """
+    # PM2.5, PM10, VOC raw, CO2, temperature, humidity deltas from a common baseline.
+    profiles = (
+        (28.0, 42.0, -100, 20.0, 1.6, 8.0),       # boiling
+        (85.0, 120.0, -600, 100.0, 1.4, 0.5),     # frying
+        (0.0, 0.0, -300, 700.0, 0.4, 1.0),        # occupied_room (CO2 trigger)
+        (48.0, 68.0, -350, 40.0, 0.4, 1.0),       # ambiguous smoke-like signals
+    )
+    readings: list[dict[str, Any]] = []
+    for seq in range(800):
+        pm25_delta, pm10_delta, voc_delta, co2_delta, temp_delta, hum_delta = profiles[seq // 200]
+        active = 90 <= seq % 200 < 170
+        scd_sec = (seq // 5) * 5
+        scd_active = 90 <= scd_sec % 200 < 170
+        jitter = 0.2 * math.sin(seq * 0.7)
+        readings.append(_build_validated_packet(
+            home_id=home_id, room_id=room_id, node_id=node_id, boot_id=boot_id,
+            seq=seq, ts=base_utc + timedelta(seconds=seq),
+            pm=(round(25.0 + jitter + (pm25_delta if active else 0.0), 1),
+                round(40.0 + jitter + (pm10_delta if active else 0.0), 1)),
+            voc_raw=31500 + (voc_delta if active else 0),
+            scd=(700.0 + (co2_delta if scd_active else 0.0),
+                 26.0 + (temp_delta if scd_active else 0.0),
+                 65.0 + (hum_delta if scd_active else 0.0)),
+            scd_ts=base_utc + timedelta(seconds=scd_sec),
+        ))
+    return readings
+
+
 def build_builtin_scenario(
     name: str,
     *,
@@ -210,8 +251,9 @@ def build_builtin_scenario(
     base_utc: datetime = DEFAULT_BASE_UTC,
 ) -> list[dict[str, Any]]:
     """Generate a deterministic 1 Hz Contract v1 telemetry scenario for demo & fallback."""
-    if name == 'pilot_demo':
-        return _build_pilot_demo(
+    if name in ('pilot_demo', 'pilot_demo_legacy'):
+        builder = _build_ml_flow_demo if name == 'pilot_demo' else _build_pilot_demo
+        return builder(
             home_id=home_id, room_id=room_id, node_id=node_id, boot_id=boot_id, base_utc=base_utc
         )
     spec = _SCENARIO_SPECS.get(name)

@@ -1,5 +1,17 @@
 # Machine Learning
 
+Bộ mô phỏng v0.4 đã tạo và train riêng: xem [dữ liệu và kết quả v0.4](SYNTHETIC_V04_RESULTS.md).
+
+## RF realtime v2: điểm dự đoán và chọn ca cần review
+
+`rf-realtime-v2` trả `confidence` bằng `predict_proba` của lớp dẫn đầu khi có
+ít nhất hai lớp trong classifier và đủ dữ liệu PM. Đây là điểm RF chưa hiệu
+chỉnh, không phải tỷ lệ đúng ngoài thực tế. Chính sách cố định trong
+`ml/confidence.py`: điểm ≥ 0,70 và chênh hai lớp đầu ≥ 0,15 thì `accepted`;
+còn lại giữ `uncertain` để backend gọi LLM. Dữ liệu không đủ vẫn trả `unknown`
+và `confidence=null`. Không chọn ngưỡng theo kết quả test hoặc ép ca demo đúng.
+Artifact ghi chính sách và nguồn code; ML07/ML08 đã khóa không bị thay đổi.
+
 Thành phụ trách phát hiện sự kiện, trích đặc trưng, phân loại và đánh giá. Bắt đầu bằng đọc mẫu từ `contracts/fixtures/telemetry.json`, chỉ dùng bản ghi có timestamp hợp lệ theo contract. Dùng `event_flow.json` làm mẫu đầu ra trước khi nối Backend.
 
 Giữ pipeline tính đặc trưng dùng chung cho huấn luyện và suy luận. Tách dữ liệu theo sự kiện/hộ và đánh giá sớm từ thời điểm bắt đầu theo nhãn. Mốc vận hành realtime tính từ `detected_at`. Xem [contract](../docs/Data_API_Contract.md).

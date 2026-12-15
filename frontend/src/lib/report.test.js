@@ -68,7 +68,7 @@ describe('số liệu', () => {
     const r = report({ total_event_count: undefined, total_duration_s: undefined, total_pm25_integral_ug_min_m3: undefined });
     expect(summarize(r)).toEqual({ eventCount: null, durationS: null, pm25Total: null });
     expect(sourceRows(r)[0].share).toBeNull();
-    expect(summarize(report({ by_source: [] })).eventCount).toBe(1);
+    expect(summarize(report({ by_source: [], total_event_count: 1 })).eventCount).toBe(1);
   });
 
   it('định dạng đơn vị và độ phủ', () => {

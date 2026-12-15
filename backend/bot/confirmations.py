@@ -9,6 +9,7 @@ from backend.app.core.config import Settings
 from backend.app.core.logging_utils import get_logger
 from backend.bot.api_client import BackendApiClient, BackendApiError
 from backend.bot.keyboards import SOURCE_LABELS_VI, format_vn_time, source_label_vi
+from llm.questions import question_spec
 
 logger = get_logger('bot.confirmations')
 
@@ -23,15 +24,6 @@ MAIN_EMISSION_SOURCES: tuple[str, ...] = (
     'occupied_room',
     'outdoor_inflow',
     'unknown',
-)
-_YES_NO_CANDIDATES = frozenset({'incense', 'frying', 'boiling', 'mosquito_incense', 'cleaning', 'outdoor_inflow'})
-_GENERIC_SOURCE_PHRASES: tuple[str, ...] = (
-    'hoạt động gì',
-    'nguồn nào',
-    'thông tin',
-    'ngữ cảnh',
-    'tình huống',
-    'đang làm gì',
 )
 _RANGE_OPTIONS: tuple[tuple[str, str], ...] = (
     ('1-3', '1–3 người'),
@@ -56,16 +48,7 @@ class PendingQuestion:
 
 def classify_question(question: str, ml_candidate: str | None = None) -> QuestionKind:
     """Classify an LLM follow-up question to pick the most convenient quick-reply buttons."""
-    lowered = question.strip().lower()
-    if 'bao nhiêu người' in lowered or 'số người' in lowered or (ml_candidate == 'occupied_room' and 'người' in lowered):
-        return 'occupancy'
-    if any(phrase in lowered for phrase in _GENERIC_SOURCE_PHRASES):
-        return 'source'
-    if ml_candidate in {None, 'unknown', 'mixed'}:
-        return 'source'
-    if lowered.endswith(('không?', 'không', 'chưa?', 'chưa')) or ml_candidate in _YES_NO_CANDIDATES:
-        return 'yes_no'
-    return 'source'
+    return question_spec(question)[0]
 
 
 def followup_question_keyboard(prediction_id: str, kind: QuestionKind) -> dict[str, Any]:
@@ -73,15 +56,8 @@ def followup_question_keyboard(prediction_id: str, kind: QuestionKind) -> dict[s
     if kind == 'occupancy':
         return {
             'inline_keyboard': [
-                [
-                    {'text': '0 người', 'callback_data': f'cf:{prediction_id}:n:0'},
-                    {'text': '1–3 người', 'callback_data': f'cf:{prediction_id}:r:1-3'},
-                    {'text': '4–6 người', 'callback_data': f'cf:{prediction_id}:r:4-6'},
-                ],
-                [
-                    {'text': '7–10 người', 'callback_data': f'cf:{prediction_id}:r:7-10'},
-                    {'text': 'Trên 10', 'callback_data': f'cf:{prediction_id}:r:>10'},
-                ],
+                [{'text': f'{num} người', 'callback_data': f'cf:{prediction_id}:n:{num}'} for num in (0, 1, 2)],
+                [{'text': f'{num} người', 'callback_data': f'cf:{prediction_id}:n:{num}'} for num in (3, 4, 5)],
                 [
                     {'text': '⌨️ Nhập số cụ thể', 'callback_data': f'cf:{prediction_id}:asknum'},
                     {'text': '❓ Không rõ', 'callback_data': f'cf:{prediction_id}:r:unknown'},
@@ -167,24 +143,20 @@ def build_confirmation_payload(
     raw_value: str,
 ) -> tuple[bool | int | str, str | None, dict[str, Any] | None] | None:
     """Parse callback action into (answer, confirmed_source_label, context_patch)."""
+    if item is None:
+        return None
+    kind, source, context_keys = question_spec(item.question)
     if action == 'n' and raw_value.isdigit():
         num = int(raw_value)
-        ctx = {'occupancy': num} if (item is None or item.kind == 'occupancy') else None
-        return num, None, ctx
-    if action == 'r' and raw_value in {'1-3', '4-6', '7-10', '>10', 'unknown'}:
+        return (num, None, {'occupancy': num}) if kind == 'occupancy' and num <= 1000 else None
+    if action == 'r' and raw_value == 'unknown':
         return raw_value, None, None
-    if action == 'b' and raw_value in {'0', '1'}:
+    if action == 'b' and raw_value in {'0', '1'} and kind == 'yes_no':
         ans_bool = raw_value == '1'
-        confirmed = item.ml_candidate if (ans_bool and item is not None and item.ml_candidate in _YES_NO_CANDIDATES) else None
-        ctx: dict[str, Any] | None = None
-        if item is not None:
-            q_low = item.question.lower()
-            if 'cửa sổ' in q_low and 'cửa ra vào' not in q_low:
-                ctx = {'window_open': ans_bool}
-            elif not ans_bool and 'cửa sổ' in q_low and 'cửa ra vào' in q_low:
-                ctx = {'window_open': False, 'door_open': False}
+        confirmed = source if ans_bool else None
+        ctx = {key: ans_bool for key in context_keys} if context_keys and (len(context_keys) == 1 or not ans_bool) else None
         return ans_bool, confirmed, ctx
-    if action == 's' and raw_value in MAIN_EMISSION_SOURCES:
+    if action == 's' and raw_value in MAIN_EMISSION_SOURCES and kind == 'source':
         return raw_value, raw_value, None
     return None
 
@@ -196,6 +168,7 @@ class FollowUpTracker:
         self._settings = settings
         self._api = api
         self._notified: set[str] = set()
+        self._notified_questions: set[tuple[str, str]] = set()
         self.pending: dict[str, PendingQuestion] = {}
 
     def _chats_by_room(self) -> dict[tuple[str, str], list[str]]:
@@ -214,15 +187,17 @@ class FollowUpTracker:
             detail = self._api.get_event(event_id)
             preds = detail.get('predictions') or []
             by_id = {p.get('prediction_id'): p for p in preds if p.get('prediction_id')}
+            answered_questions: set[str] = set()
+            latest_questions: dict[str, PendingQuestion] = {}
             for pred in preds:
                 pred_id = pred.get('prediction_id')
                 question = pred.get('follow_up_question')
                 if pred.get('method') != 'llm' or not pred_id or not isinstance(question, str) or not question.strip():
                     continue
-                if not include_notified and pred_id in self._notified:
-                    continue
+                question = ' '.join(question.split())
                 conf_resp = self._api.get_prediction_confirmation(pred_id)
                 if conf_resp.get('confirmation') is not None:
+                    answered_questions.add(question)
                     self._notified.add(pred_id)
                     self.pending.pop(pred_id, None)
                     continue
@@ -240,7 +215,14 @@ class FollowUpTracker:
                     kind=classify_question(question, ml_cand),
                 )
                 self.pending[pred_id] = item
-                found.append(item)
+                latest_questions[question] = item
+            for question, item in latest_questions.items():
+                if question in answered_questions:
+                    self.pending.pop(item.prediction_id, None)
+                    continue
+                key = (event_id, question)
+                if include_notified or key not in self._notified_questions:
+                    found.append(item)
         found.sort(key=lambda item: (item.as_of, item.prediction_id))
         return found
 
@@ -265,6 +247,7 @@ class FollowUpTracker:
                         logger.exception('Failed sending follow-up question pred=%s', item.prediction_id)
                 if delivered:
                     self._notified.add(item.prediction_id)
+                    self._notified_questions.add((item.event_id, item.question))
         return sent_count
 
     def mark_answered(self, prediction_id: str) -> None:
