@@ -4,7 +4,7 @@ import rest from '../../../contracts/fixtures/rest_api.json';
 import { ApiError } from '../api/errors.js';
 import { createMockApi } from '../api/mock.js';
 import { vnWeekStart } from '../lib/format.js';
-import { ReportView, RoomReports, SourceChart, WeeklyReport, loadWeeklyReport } from './WeeklyReport.jsx';
+import { ReportView, RoomReportSummary, RoomReports, SourceChart, WeeklyReport, loadWeeklyReport } from './WeeklyReport.jsx';
 
 describe('loadWeeklyReport', () => {
   it('đọc báo cáo phòng R01 trong fixture', async () => {
@@ -38,6 +38,11 @@ describe('ReportView', () => {
     expect(html).toContain('54,0 µg·phút/m³');
     expect(html).toContain('width:100%');
     expect(html).toContain('Chưa có khuyến nghị cho tuần này.');
+    expect(html).toContain('<div class="tile-name">Số sự kiện</div><div class="tile-value">1</div>');
+    expect(html).toContain('<div class="tile-name">Thời gian có sự kiện</div><div class="tile-value">2 phút</div>');
+    expect(html).toContain('<div class="tile-name">PM2.5 tích lũy</div><div class="tile-value">54,0 µg·phút/m³</div>');
+    expect(html).toContain('100%');
+    expect(html).not.toContain('Backend chưa gửi totals');
   });
 
   it('báo cáo cả hộ có khuyến nghị và không có sự kiện', () => {
@@ -47,6 +52,8 @@ describe('ReportView', () => {
     expect(html).toContain('Cả nhà · tuần');
     expect(html).toContain('<li>Mở cửa sổ khi nấu.</li>');
     expect(html).toContain('Tuần này không có sự kiện nào.');
+    expect(html).toContain('<div class="tile-name">Số sự kiện</div><div class="tile-value">0</div>');
+    expect(html).toContain('<div class="tile-name">PM2.5 tích lũy</div><div class="tile-value">0,0 µg·phút/m³</div>');
   });
 });
 
@@ -57,10 +64,16 @@ describe('WeeklyReport', () => {
     expect(html).toContain('Tuần đang diễn ra');
     expect(html).toContain('Số liệu tạm tính, tự tải lại mỗi 15 giây.');
   });
-  it('không giả lập PM2.5 trung bình hoặc tự suy ra totals thiếu', () => {
-    const html = renderToStaticMarkup(<ReportView report={{ ...rest.weekly_report, total_event_count: undefined }} />);
-    expect(html).toContain('Backend chưa gửi totals');
+  it('báo cáo v1 có số tổng nhưng vẫn giữ độ phủ chưa có lịch thu', () => {
+    const html = renderToStaticMarkup(<ReportView report={{ ...rest.weekly_report, coverage_ratio: null }} />);
+    expect(html).toContain('Chưa có lịch thu');
+    expect(html).not.toContain('coverage-meter');
+    expect(html).not.toContain('Backend chưa gửi totals');
     expect(html).toContain('không phải PM2.5 trung bình');
+  });
+  it('thống kê từng phòng dùng cùng tổng từ by_source và giữ độ phủ null', () => {
+    const html = renderToStaticMarkup(<RoomReportSummary report={{ ...rest.weekly_report, coverage_ratio: null }} />);
+    expect(html).toContain('1 sự kiện · Độ phủ Chưa có lịch thu · PM2.5 tích lũy 54,0 µg·phút/m³');
   });
   it('chart hiển thị đúng metric được chọn từ từng dòng Backend', () => {
     const html = renderToStaticMarkup(<SourceChart report={rest.weekly_report} metric="pm25_integral_ug_min_m3" />);

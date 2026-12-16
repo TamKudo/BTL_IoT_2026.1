@@ -64,11 +64,41 @@ describe('số liệu', () => {
     expect(formatShare(rows[0].share)).toBe('—');
   });
 
-  it('không tự cộng các dòng khi Backend chưa gửi totals', () => {
-    const r = report({ total_event_count: undefined, total_duration_s: undefined, total_pm25_integral_ug_min_m3: undefined });
-    expect(summarize(r)).toEqual({ eventCount: null, durationS: null, pm25Total: null });
-    expect(sourceRows(r)[0].share).toBeNull();
+  it('báo cáo v1 chỉ có by_source vẫn có tổng và tỷ trọng, giữ nguyên payload', () => {
+    const r = report({ by_source: [row('frying', 3, 1500, 60), row('incense', 1, 300, 20)] });
+    const original = structuredClone(r);
+    expect(summarize(r)).toEqual({ eventCount: 4, durationS: 1800, pm25Total: 80 });
+    expect(sourceRows(r).map((x) => x.share)).toEqual([0.75, 0.25]);
+    expect(r).toEqual(original);
+    expect(summarize(report())).toEqual({ eventCount: 1, durationS: 120, pm25Total: 54 });
+  });
+
+  it('cộng cả mixed đã được backend tách chồng lấn, không tạo thêm event cho mixed', () => {
+    const r = report({ by_source: [row('frying', 1, 2, 2), row('mixed', 0, 2, 2),
+      row('incense', 2, 3, 3), row('unknown', 1, 1, 1)] });
+    expect(summarize(r)).toEqual({ eventCount: 4, durationS: 8, pm25Total: 8 });
+    expect(sourceRows(r).map((x) => x.share)).toEqual([0.25, 0.25, 0.375, 0.125]);
+  });
+
+  it('báo cáo rỗng có tổng bằng 0 và không có hàng tỷ trọng', () => {
+    const r = report({ by_source: [] });
+    expect(summarize(r)).toEqual({ eventCount: 0, durationS: 0, pm25Total: 0 });
+    expect(sourceRows(r)).toEqual([]);
+  });
+
+  it('fallback từng trường thiếu/null, ưu tiên cả giá trị 0 của totals nếu backend có gửi', () => {
+    const r = report({ total_event_count: 0, total_duration_s: null });
+    expect(summarize(r)).toEqual({ eventCount: 0, durationS: 120, pm25Total: 54 });
     expect(summarize(report({ by_source: [], total_event_count: 1 })).eventCount).toBe(1);
+    expect(summarize(report({ total_pm25_integral_ug_min_m3: 0 })).pm25Total).toBe(0);
+  });
+
+  it('giữ thời lượng thập phân và độ phủ thiếu lịch thu khi cộng số liệu', () => {
+    const r = report({ coverage_ratio: null, by_source: [row('incense', 1, 1.25, 0.1), row('unknown', 1, 2.5, 0.2)] });
+    expect(summarize(r).durationS).toBe(3.75);
+    expect(summarize(r).pm25Total).toBeCloseTo(0.3);
+    expect(sourceRows(r)[0].share).toBeCloseTo(1 / 3);
+    expect(r.coverage_ratio).toBeNull();
   });
 
   it('định dạng đơn vị và độ phủ', () => {

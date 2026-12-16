@@ -36,6 +36,11 @@ export function SourceChart({ report, metric }) {
   </div>;
 }
 
+export function RoomReportSummary({ report }) {
+  const total = summarize(report);
+  return <p>{formatNumber(total.eventCount)} sự kiện · Độ phủ {coverageText(report.coverage_ratio)} · PM2.5 tích lũy {formatIntegral(total.pm25Total)}</p>;
+}
+
 export function RoomReports({ api, homeId, weekStart, rooms, refreshVersion }) {
   const [enabled, setEnabled] = useState(false);
   const [state, setState] = useState({ items: [], loading: false });
@@ -66,7 +71,7 @@ export function RoomReports({ api, homeId, weekStart, rooms, refreshVersion }) {
     {state.scope === scope && state.items.map((item) => <article key={item.room} className="room-stat">
       <h3>{item.room}</h3>
       {item.error ? <p className="error">{friendlyError(item.error)}</p> : item.missing ? <p className="muted">Chưa có báo cáo phòng.</p>
-        : <p>{formatNumber(item.report.total_event_count)} sự kiện · Độ phủ {coverageText(item.report.coverage_ratio)} · PM2.5 tích lũy {formatIntegral(item.report.total_pm25_integral_ug_min_m3)}</p>}
+        : <RoomReportSummary report={item.report} />}
     </article>)}
   </section>;
 }
@@ -101,7 +106,6 @@ export function ReportView({ report }) {
         <Tile name="Chưa xác định nguồn" value={formatDuration(report.unclassified_duration_s)} />
       </div>
       {report.coverage_ratio !== null && <meter className="coverage-meter" min="0" max="1" value={report.coverage_ratio} aria-label="Độ phủ dữ liệu" />}
-      {total.eventCount === null && <p className="banner warn">Backend chưa gửi totals. Cần cập nhật Backend; Frontend không tự cộng lại số liệu.</p>}
       <div className="card-head analytics-chart-title"><h3>Phân bố theo nguồn</h3><select aria-label="Chỉ số biểu đồ" value={metric} onChange={(e) => setMetric(e.target.value)}>
         <option value="event_count">Số sự kiện</option><option value="duration_s">Thời lượng</option><option value="pm25_integral_ug_min_m3">PM2.5 tích lũy</option></select></div>
       <SourceChart report={report} metric={metric} />

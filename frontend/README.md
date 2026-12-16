@@ -195,8 +195,8 @@ npm run build
 | `src/components/Events.jsx` | Tab Sự kiện: lọc theo khoảng (24 giờ / 7 ngày / 30 ngày / tất cả), phòng, nguồn; tự tải lại mỗi 15 giây. Bấm một dòng để xem nhãn thật, các mốc dự đoán 30/60/120 giây và kết quả cuối, lượt LLM xem lại, câu hỏi gửi chủ nhà và câu trả lời, 11 đặc trưng |
 | `src/components/AlertPanel.jsx` | Khung cảnh báo đầu tab Tổng quan (A1–A3), tô màu theo mức; số cảnh báo hiện trên tiêu đề tab trình duyệt |
 | `src/lib/alerts.js` | Hàm thuần dựng cảnh báo: sự kiện đang diễn ra; PM2.5 ≥ 35,5 / 55,5 µg/m³ và CO₂ ≥ 1000 / 1500 ppm (chỉ xét số đo còn mới, cảm biến `ok`); nút mất kết nối, số đo cũ quá 30 giây, cảm biến lỗi hoặc dữ liệu cũ |
-| `src/components/WeeklyReport.jsx` | Tab Báo cáo tuần: chuyển tuần (mặc định tuần đã kết thúc), chọn cả nhà hoặc từng phòng; ô độ phủ, số sự kiện, thời gian; khuyến nghị (hoặc lý do chưa có); bảng nguồn có thanh tỷ trọng PM2.5. Tuần chưa có báo cáo (`NO_REPORT`) hiện câu giải thích thay vì lỗi |
-| `src/lib/report.js` | Hàm thuần cho tab Báo cáo tuần: tuần giờ Việt Nam, đọc totals Backend, tỷ trọng hiển thị, trạng thái khuyến nghị |
+| `src/components/WeeklyReport.jsx` | Tab Báo cáo tuần: mặc định tuần hiện tại, tự tải mỗi 15 giây; chọn cả nhà hoặc từng phòng; ô độ phủ, số sự kiện, thời gian; khuyến nghị và bảng nguồn có tỷ trọng PM2.5. Tuần chưa có báo cáo (`NO_REPORT`) hiện câu giải thích thay vì lỗi |
+| `src/lib/report.js` | Hàm thuần cho tab Báo cáo tuần: tuần giờ Việt Nam, tổng từ `by_source` khi API v1 chưa gửi totals, tỷ trọng hiển thị, trạng thái khuyến nghị |
 | `src/lib/events.js` | Hàm thuần cho tab Sự kiện: bộ lọc, tên và đơn vị đặc trưng `features_v1`, ghép dự đoán ML với lượt LLM, so với nhãn thật, câu trả lời và ngữ cảnh |
 
 ## Tiến độ
@@ -210,16 +210,18 @@ npm run build
 ## Weekly Report & Labels (Task 6)
 
 - Báo cáo tuần có bộ chọn tuần (chuẩn hóa về thứ Hai), phòng và Refresh.
-  Các ô tổng sự kiện, thời lượng và PM2.5 tích lũy đọc trực tiếp
-  `total_event_count`, `total_duration_s`, `total_pm25_integral_ug_min_m3` từ Backend.
-  Backend lấy totals từ các dòng thống kê nguồn đã lưu; báo cáo cũ trong SQLite
-  vẫn đọc được, không cần migration. Khởi động lại Backend sau khi cập nhật.
+  Các ô tổng sự kiện, thời lượng và PM2.5 tích lũy cộng các dòng `by_source`
+  trong cùng báo cáo khi API v1 chưa gửi các trường `total_*`. Nếu API có gửi,
+  ưu tiên từng trường tổng đó (giữ cả giá trị 0). Backend đã phân bổ phần chồng
+  lấn vào `mixed`, nên không cộng đôi thời lượng/PM2.5. Không cần migration DB
+  hoặc đổi contract; báo cáo đã lưu vẫn hiển thị được.
 - Biểu đồ nguồn chuyển được giữa số sự kiện, thời lượng và PM2.5 tích lũy.
   Thanh độ phủ và khuyến nghị giữ nguyên số liệu/quy tắc Backend.
   PM2.5 tích lũy không phải nồng độ trung bình, đỉnh hay liều phơi nhiễm cá nhân.
 - Bấm **Tải báo cáo các phòng** để đọc lần lượt các báo cáo `room_id` từ danh mục
   node. Từng phòng có trạng thái thiếu báo cáo/lỗi riêng; không cộng các phòng ở
-  Frontend. Không có polling mới; request cũ bị hủy khi đổi phạm vi.
+  Frontend thành báo cáo cả hộ. Tab báo cáo tự tải lại mỗi 15 giây; request cũ
+  bị hủy khi đổi phạm vi. `coverage_ratio=null` vẫn hiển thị Chưa có lịch thu.
 - Labels gọi từng trang `/api/v1/labels` (50 nhãn), giữ `next_cursor` và có nút
   Trang trước/Trang tiếp. Chỉ lọc Home, Room, from/to theo API; thời gian nhập và
   hiển thị theo Việt Nam. Backend mặc định không liệt kê nhãn cancelled.

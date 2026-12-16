@@ -32,10 +32,17 @@ export function reportFilters({ homeId, weekStart, roomId }) {
 }
 
 export function summarize(report) {
+  // Contract v1 chỉ có by_source. Backend đã phân bổ phần chồng lấn vào mixed;
+  // cộng các dòng trong cùng báo cáo không đếm đôi thời lượng/PM2.5 đó.
+  const total = report.by_source.reduce((sum, row) => ({
+    eventCount: sum.eventCount + row.event_count,
+    durationS: sum.durationS + row.duration_s,
+    pm25Total: sum.pm25Total + row.pm25_integral_ug_min_m3,
+  }), { eventCount: 0, durationS: 0, pm25Total: 0 });
   return {
-    eventCount: report.total_event_count ?? null,
-    durationS: report.total_duration_s ?? null,
-    pm25Total: report.total_pm25_integral_ug_min_m3 ?? null,
+    eventCount: report.total_event_count ?? total.eventCount,
+    durationS: report.total_duration_s ?? total.durationS,
+    pm25Total: report.total_pm25_integral_ug_min_m3 ?? total.pm25Total,
   };
 }
 
