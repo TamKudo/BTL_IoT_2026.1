@@ -16,7 +16,7 @@ from ml.readings import (
 MAX_VALID_GAP = timedelta(seconds=30)
 MAX_EVENT_DURATION = timedelta(minutes=30)  # provisional
 # Turn on only after the firmware stops producing VOC jumps when the SCD40 fails.
-VOC_TRIGGER_ENABLED = False
+VOC_TRIGGER_ENABLED = True
 
 
 @dataclass(frozen=True)
